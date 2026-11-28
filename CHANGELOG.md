@@ -2,6 +2,14 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
+## v9.16.2 — Fix world landmark hint crash (Nov 28 2026)
+
+When nearby edible food runs thin, the gentle edge pointer toward the nearest off-screen landmark now draws cleanly instead of crashing the frame.
+
+- Extracted the screen-space world overlay (arrival banner and off-screen landmark edge hint) into `WorldOverlay` (`js/core/WorldOverlay.js`), fixing the block-scoped `const px`/`const py` Temporal Dead Zone `ReferenceError` that aborted `Scene.draw()` and wiped out the radar and overlays whenever `W.hint.a > 0.02`.
+- World thin-food detection, `EdgeCue` sprite art, landmark placement, and `Scene.draw()` layer order are unchanged.
+- Owner: `WorldOverlay` in `js/core/WorldOverlay.js`. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.16.2`.
+
 ## v9.16.0 — Quiet growth step (Nov 25 2026)
 
 A calm beat between tier-ups, so growing feels like something before the first reveal. Nothing else in the run changes.

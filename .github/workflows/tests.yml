@@ -41,6 +41,7 @@ jobs:
           node tools/v9160-growth-step.cjs 8765
           # v97-qa skips cleanly when its audit scripts are absent.
           node tools/v97-qa.cjs 8765 8765
+          node tools/fix-hint-arrow-tdz.cjs 8765
       - name: Stop static server
         if: always()
         run: kill "$(cat /tmp/bh-test-server.pid)" 2>/dev/null || true

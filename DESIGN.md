@@ -30,8 +30,8 @@ dust, and you become something vast. Every change must strengthen that growth fe
 - **Keep the prestige/Ascension structure:** collapse → Dark Matter → constellation perks, with optional galaxy goals and calm rivals (v9: one loop, one currency, one upgrade screen).
 
 Read this first if you're the bot picking up this game. It records what the game is for, the
-rules it follows, how it works, and how to ship changes. Current version: **v9.16.0** (a quiet growth step at each third of a tier, on top of the v9.15.0 comet trails, the v9.14.0 Void Rift aurora, the v9.13.0 Star Meadow, the v9.12.0 reef and flagship, the v9.11.0 Neutron Forge, and the v9.10.0 Galaxy 2 pictures)
-(`VERSION` in `js/game.js`, `CACHE_NAME = "blackhole-v9.16.0"` in `sw.js`, `SAVE_VERSION = 9` in `js/save.js`).
+rules it follows, how it works, and how to ship changes. Current version: **v9.16.2** (fix world landmark hint TDZ crash via `WorldOverlay`, on top of the v9.16.0 quiet growth step, the v9.15.0 comet trails, the v9.14.0 Void Rift aurora, the v9.13.0 Star Meadow, the v9.12.0 reef and flagship, the v9.11.0 Neutron Forge, and the v9.10.0 Galaxy 2 pictures)
+(`VERSION` in `js/game.js`, `CACHE_NAME = "blackhole-v9.16.2"` in `sw.js`, `SAVE_VERSION = 9` in `js/save.js`).
 Live: https://awsumbtech.github.io/blackhole_game/ (GitHub Pages, built from `main` / root).
 
 ## 1. Purpose
