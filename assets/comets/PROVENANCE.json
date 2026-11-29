@@ -6,7 +6,7 @@
   "_tools/qa_sheets.py",
   "_tools/build_meta.py"
  ],
- "total_generations": 23,
+ "total_generations": 25,
  "total_rerolls": 0,
  "folder": "assets/comets",
  "files": [
@@ -243,6 +243,40 @@
    },
    "processed": "2026-11-23T18:45:36-05:00",
    "licence": "Original generation for Brian Awsumb / Vast. No third-party art, no reference images, no Kenmi art. Not a recolour, tint or hue shift of any other asset; every file is its own painted generation."
+  },
+  {
+   "file": "comet-meteor-train.png",
+   "sha256": "3e2c5b5e4a9cc1958031c1de4db6145b606bf1522c26156699ed97d2d756577f",
+   "prompt": "Game asset, soft painterly realism digital painting: a single bright fireball meteor and its luminous train, side view, flying to the RIGHT. The hot head is at the far left: a small brilliant white-yellow core with a soft yellow-white glow. Behind it, stretching to the left across the whole frame, a long thin tapered luminous train: white-yellow hot core line fading through bright orange to deep red-orange and finally into nothing at the far end, narrow at the far end, widest and brightest at the head, with a few faint soft ionised wisps along it. Perfectly straight and horizontal, centered vertically, no rock body, no stars, no text. Isolated on a pure solid black #000000 background.",
+   "tool": "Grok Bot GenerateImage (cursor.studio)",
+   "generated": "2026-11-29 (America/New_York, ~08:17)",
+   "raw_sha256": "62941391803bb095e2104d3b724e628e539e4ed68b11c9afc04a2e1871b0623d",
+   "raw_size": [
+    1280,
+    720
+   ],
+   "rerolls_used": 0,
+   "processing": {
+    "method": "black background to straight alpha (alpha = max(r,g,b) above a floor of 10, colour = rgb/alpha), cropped to content, resized to 720 wide, last 6 columns cleared"
+   },
+   "licence": "Original generation for Brian Awsumb / Vast. No third-party art, no reference images. Drawn additively ('lighter')."
+  },
+  {
+   "file": "comet-meteor-head.png",
+   "sha256": "ba2d192438dc9de7d44f8c963475f5d11a182752bab5132e3669d2f3f0d0e0c4",
+   "prompt": "Game asset, soft painterly realism digital painting: the incandescent glowing head of a fireball meteor seen from the side, a round blazing white-yellow core with a soft yellow-orange plasma halo around it, a slightly brighter bow-shock glow on the right (leading) side and a short fading orange wake streaming off to the left. Centered, glow fades smoothly to nothing before the edges, no rock, no stars, no text, no frame. Isolated on a pure solid black #000000 background.",
+   "tool": "Grok Bot GenerateImage (cursor.studio)",
+   "generated": "2026-11-29 (America/New_York, ~08:18)",
+   "raw_sha256": "a316d8ac0a34c735b412b41789277ca86318034c226ccb38fc5e466efdbf8d9b",
+   "raw_size": [
+    1024,
+    1024
+   ],
+   "rerolls_used": 0,
+   "processing": {
+    "method": "black background to straight alpha (alpha = max(r,g,b) above a floor of 14, colour = rgb/alpha), square crop to content, resized to 256, border cleared"
+   },
+   "licence": "Original generation for Brian Awsumb / Vast. No third-party art, no reference images. Drawn additively ('lighter'). Faces forward travel."
   }
  ]
 }

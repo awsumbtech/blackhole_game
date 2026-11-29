@@ -1,4 +1,4 @@
-// Comet tails trail the comet's own world step, not the camera pan.
+// Comet tails trail the comet's on-screen step (its own step minus the camera pan).
 // The angle is the one actually drawn (ctx.rotate + drawImage of comet-tail).
 //   node tools/v972-tails.cjs [port]
 // Prints one JSON object. Exit 0 when every check passed.
@@ -29,9 +29,11 @@ const HOOK = () => {
     const src = img && (img.currentSrc || img.src || "");
     if (typeof src === "string" && src.indexOf("comet-tail") >= 0) {
       const m = this.getTransform();
+      // The straight ion tail is one wide blit; the dust tail is many narrow slices.
       bag.push({
         ang: Math.atan2(m.b, m.a), x: m.e, y: m.f,
-        w: img.naturalWidth || img.width, h: img.naturalHeight || img.height
+        w: img.naturalWidth || img.width, h: img.naturalHeight || img.height,
+        full: arguments.length === 9 && arguments[3] > 300
       });
     }
     return origDraw.apply(this, arguments);
@@ -105,7 +107,7 @@ async function level(page, biome, tier, galaxy) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - h.x) ** 2 + (d.y - h.y) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;
@@ -135,7 +137,7 @@ async function level(page, biome, tier, galaxy) {
           const p = prev.get(e._tid);
           if (p && ang != null) {
             drawnCount++;
-            const dx = e.x - p.x, dy = e.y - p.y, sp = Math.hypot(dx, dy);
+            const dx = (e.x - s.camX) - p.x, dy = (e.y - s.camY) - p.y, sp = Math.hypot(dx, dy);   // on-screen step
             const back = Math.atan2(-dy, -dx);
             let steady = p.steady;
             if (sp > 0.25) {
@@ -154,8 +156,8 @@ async function level(page, biome, tier, galaxy) {
                 };
               }
             } else steady = 0;
-            prev.set(e._tid, { x: e.x, y: e.y, back, sp, steady, ang });
-          } else prev.set(e._tid, { x: e.x, y: e.y, back: 0, sp: 0, steady: 0, ang });
+            prev.set(e._tid, { x: e.x - s.camX, y: e.y - s.camY, back, sp, steady, ang });
+          } else prev.set(e._tid, { x: e.x - s.camX, y: e.y - s.camY, back: 0, sp: 0, steady: 0, ang });
       }
       for (const id of prev.keys()) if (!seen.has(id)) prev.delete(id);
     }
@@ -199,7 +201,7 @@ async function finds(page) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - hx) ** 2 + (d.y - hy) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;
@@ -207,11 +209,12 @@ async function finds(page) {
       return hit[0].ang;
     };
     // The finds travel in the world. The camera pans on a different heading.
-    // A tail that followed the pan would miss worldBack.
+    // The tail must sit behind the on-screen motion (own step minus the pan).
     const wvx = 0.7, wvy = 0;
-    const worldBack = Math.atan2(-wvy, -wvx);
     s.playerVX = 0.4;
     s.playerVY = 0.55;
+    // On screen the find moves by its own step minus the camera's step; the tail sits behind that.
+    const worldBack = Math.atan2(-(wvy - s.playerVY), -(wvx - s.playerVX));
     const stat = {
       gold: { checked: 0, worst: 0, bad: null, misses: 0 },
       twin: { checked: 0, worst: 0, bad: null, misses: 0 }
@@ -277,7 +280,7 @@ async function zoomStill(page) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - hx) ** 2 + (d.y - hy) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;

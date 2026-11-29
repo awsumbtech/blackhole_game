@@ -5,10 +5,11 @@ import { Body } from "./core/Body.js";
 // ─── RENDER ENGINE ───
 // All canvas drawing. Starfield, nebula, entities, black hole, effects, boundary.
 
-import { spriteFor, tailFor, heatFor, drawBlackHoleArt, getArtQuality } from "./art.js";
+import { spriteFor, drawBlackHoleArt, getArtQuality } from "./art.js";
 import { Comet } from "./core/Comet.js";
 import { CometSparkle } from "./core/CometSparkle.js";
 import { CometTail } from "./core/CometTail.js";
+import { MeteorStreak } from "./core/MeteorStreak.js";
 import { EdgeCue } from "./core/EdgeCue.js";
 import { RadarInstrument } from "./core/RadarInstrument.js";
 import { NeutronStar } from "./core/NeutronStar.js";
@@ -41,20 +42,25 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
   const pxScale = zoom * dpr;
   const twinkle = 0.9 + breath * 0.1;
   CometSparkle.begin(dt, still);
+  // The star is the black hole's light: comet ion tails point away from it.
+  const star = { x: hx, y: hy, ref: Math.hypot(w, h) * 0.3 };
 
   for (const e of entities) {
-    // Aim every comet, including ones off screen, from the step it just took.
+    // Trails follow the ON-SCREEN path (world minus camera), including ones off screen.
     if (e.hasTail && e.consumed) CometSparkle.release(e);
     if (e.hasTail && !e.consumed) {
       if (!e.tail) e.tail = new CometTail();
       CometSparkle.note(e);
-      e.tail.sample(e.x, e.y, dt, Math.hypot(w, h), still);
+      e.tail.sample(e.x - camX, e.y - camY, dt, Math.hypot(w, h), still);
+    }
+    if (e.hot && !e.consumed && !e.consuming) {
+      MeteorStreak.for(e).sample(e.x - camX, e.y - camY, dt, Math.hypot(w, h));
     }
     const sx = e.x - camX + w / 2;
     const sy = e.y - camY + h / 2;
 
-    // Culling (margin covers coronas and comet tails)
-    const margin = e.hasTail ? e.radius * 21 + 24 : e.radius * 3.2 + 20;
+    // Culling (margin covers coronas, comet tails, and hot meteor streaks)
+    const margin = e.hasTail ? e.radius * 28 + 24 : (e.hot ? e.radius * 12 + 24 : e.radius * 3.2 + 20);
     if (sx < -margin || sx > w + margin || sy < -margin || sy > h + margin) continue;
 
     if (e.powerup) {
@@ -88,27 +94,16 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
     if (e.hasTail && e.tail) {
       const speed = hypot(e.vx, e.vy);
       const consume = e.consuming ? e.consumeProgress : 0;
-      e.tail.drawComet(ctx, sx, sy, r, alpha, e.color, rpx, speed, Comet.variant(e), still, consume);
+      e.tail.drawComet(ctx, sx, sy, r, alpha, e.color, rpx, speed, Comet.variant(e), still, consume, star);
       if (!e.consuming) CometSparkle.spawn(e, e.tail.ang, Math.max(e.tail.speed, speed), r, e.tail);
       CometSparkle.draw(ctx, e, camX, camY, w, h, alpha);
     }
 
     // v9: a meteor entering hot: a glowing entry streak behind it (cools as it slows)
-    let heat = 0, hang = 0;
+    let streak = null;
     if (e.hot && !e.consuming && e.depthT >= 1) {
-      const speed = hypot(e.vx, e.vy);
-      heat = Math.min(1, speed / (e.baseSpeed || 1) * 0.9) * (still ? 0.6 : 1);
-      if (heat > 0.05) {
-        const t = tailFor(e.color, rpx, false, true);
-        if (t && t.c) {
-          hang = Math.atan2(e.vy, e.vx);
-          const len = r * (6 + Math.min(4, speed * 4)), hgt = r * 1.6;
-          ctx.globalAlpha = alpha * 0.85 * heat;
-          ctx.translate(sx, sy); ctx.rotate(hang + Math.PI);
-          ctx.drawImage(t.c, r * 0.2, -hgt / 2, len, hgt);
-          ctx.rotate(-hang - Math.PI); ctx.translate(-sx, -sy);
-        }
-      }
+      streak = MeteorStreak.for(e);
+      streak.drawStreak(ctx, sx, sy, r, rpx, alpha, e.color, e.baseSpeed, still);
     }
 
     if (e.type === "craft") {
@@ -187,16 +182,7 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
       ctx.drawImage(sp.c, sx - d / 2, sy - d / 2, d, d);
     }
     }
-    if (heat > 0.05) {
-      // the heated leading edge faces where it is going
-      const hs = heatFor(rpx), hd = hs.k * r;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = alpha * heat * 0.9;
-      ctx.translate(sx, sy); ctx.rotate(hang);
-      ctx.drawImage(hs.c, -hd / 2, -hd / 2, hd, hd);
-      ctx.rotate(-hang); ctx.translate(-sx, -sy);
-      ctx.globalCompositeOperation = "source-over";
-    }
+    if (streak) streak.drawHeat(ctx, sx, sy, r, rpx, alpha);
   }
   ctx.globalAlpha = 1;
 }
@@ -278,11 +264,18 @@ export function drawBlackHole(ctx, x, y, radius, time, velocity, fx = {}) {
 }
 
 // ─── PARTICLES ───
-// v4: soft glowing streaks (additive), length follows velocity. Reduce Motion
-// draws short soft dots instead.
+// v4: soft glowing streaks (additive). Each streak is the particle's recent
+// path ON SCREEN, rebuilt from its own motion: screen velocity is its world
+// velocity minus the camera's step, and it bends the way gravity toward the
+// hole bends it (a constant-acceleration path, drawn as one exact quadratic).
+// Length follows screen speed. Reduce Motion draws short soft dots instead.
 export function drawParticles(ctx, particles, w, h, camX, camY, opts = {}) {
   const trail = opts.reduceMotion ? 0.6 : (getArtQuality() === "high" ? 6 : 3);
   const glow = getArtQuality() === "high" && !opts.reduceMotion;
+  const cvx = opts.camVx || 0, cvy = opts.camVy || 0;
+  // Fx slows every particle by 0.97 a frame, so it was a little faster before: back-integrate that drag.
+  const te = (Math.pow(0.97, -trail) - 1) / -Math.log(0.97);
+  const hole = opts.holeX != null && opts.holeY != null && (opts.holeX !== 0 || opts.holeY !== 0);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
@@ -291,9 +284,16 @@ export function drawParticles(ctx, particles, w, h, camX, camY, opts = {}) {
     const sy = p.y - camY + h / 2;
     if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
     const life = 1 - p.age / p.maxAge;
-    const ex = sx - p.vx * trail - 0.01, ey = sy - p.vy * trail;
-    // v8.1: a gently curved streak (it bends like it's spiralling in), with a soft glow pass on High
-    const cx = (sx + ex) / 2 - p.vy * trail * 0.35, cy = (sy + ey) / 2 + p.vx * trail * 0.35;
+    // On-screen velocity, and the pull toward the hole (screen space) that curves the path.
+    const vx = p.vx - cvx, vy = p.vy - cvy;
+    let ax = 0, ay = 0;
+    if (p.gravity && hole) {
+      const dx = opts.holeX - sx, dy = opts.holeY - sy, d = Math.hypot(dx, dy);
+      if (d > 5) { ax = dx / d * p.gravity; ay = dy / d * p.gravity; }
+    }
+    // Where the particle was `trail` frames ago: s - v*Te + a*T^2/2 (Te = T with drag undone). The control point is s - v*Te/2.
+    const ex = sx - vx * te + 0.5 * ax * trail * trail - 0.01, ey = sy - vy * te + 0.5 * ay * trail * trail;
+    const cx = sx - vx * te / 2, cy = sy - vy * te / 2;
     const lw = Math.max(0.5, p.size * (0.4 + life * 0.8));
     ctx.strokeStyle = p.color;
     if (glow) {

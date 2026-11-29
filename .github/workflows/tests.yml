@@ -43,6 +43,7 @@ jobs:
           # v97-qa skips cleanly when its audit scripts are absent.
           node tools/v97-qa.cjs 8765 8765
           node tools/fix-hint-arrow-tdz.cjs 8765
+          node tools/screen-space-trails.cjs 8765
       - name: Stop static server
         if: always()
         run: kill "$(cat /tmp/bh-test-server.pid)" 2>/dev/null || true

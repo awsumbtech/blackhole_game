@@ -1,7 +1,7 @@
-// Comet tails follow the comet's own world step, not the camera.
+// Comet dust tails trail the comet's ON-SCREEN step (its own step minus the camera's), including while the camera moves.
 // The angle is the one actually drawn (ctx.rotate + drawImage on the tail sprites).
 //   node tools/v973-tails.cjs [port] [out.json]
-// The camera steers right, then up-left, while each comet keeps its own travel.
+// The camera steers right, then up-left, while each comet keeps its own travel; the tail must sit behind the on-screen motion.
 // Exit 0 when every check passed. On v9.7.2 this fails.
 
 const fs = require("fs");
@@ -35,7 +35,8 @@ const HOOK = () => {
     const src = img && (img.currentSrc || img.src || "");
     if (typeof src === "string" && src.indexOf("comet-tail") >= 0) {
       const m = this.getTransform();
-      bag.push({ ang: Math.atan2(m.b, m.a), x: m.e, y: m.f, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height });
+      // The straight ion tail is one wide blit; the dust tail is many narrow slices.
+      bag.push({ ang: Math.atan2(m.b, m.a), x: m.e, y: m.f, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height, full: arguments.length === 9 && arguments[3] > 300 });
     }
     return origDraw.apply(this, arguments);
   };
@@ -95,7 +96,7 @@ async function level(page, biome, tier, galaxy) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - hx) ** 2 + (d.y - hy) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;
@@ -144,7 +145,7 @@ async function level(page, biome, tier, galaxy) {
           if (ang != null) drawnN++;
           const p = prev.get(e._tid);
           if (p && ang != null) {
-            const dx = e.x - p.x, dy = e.y - p.y, sp = Math.hypot(dx, dy);
+            const dx = (e.x - s.camX) - p.x, dy = (e.y - s.camY) - p.y, sp = Math.hypot(dx, dy);   // on-screen step
             const back = Math.atan2(-dy, -dx);
             let steady = p.steady;
             if (sp > 0.12) {
@@ -161,8 +162,8 @@ async function level(page, biome, tier, galaxy) {
                 };
               }
             } else steady = 0;
-            prev.set(e._tid, { x: e.x, y: e.y, back, sp, steady });
-          } else prev.set(e._tid, { x: e.x, y: e.y, back: 0, sp: 0, steady: 0 });
+            prev.set(e._tid, { x: e.x - s.camX, y: e.y - s.camY, back, sp, steady });
+          } else prev.set(e._tid, { x: e.x - s.camX, y: e.y - s.camY, back: 0, sp: 0, steady: 0 });
         }
         for (const id of prev.keys()) if (!seen.has(id)) prev.delete(id);
       }
@@ -189,7 +190,7 @@ async function finds(page) {
     bh.dev.enter();
     s.paused = true;
     bh.camera.updateScale(window.innerWidth, window.innerHeight, true);
-    // Own travel, not the camera's. Down-right, so neither steer matches it.
+    // Own travel; the on-screen motion is that minus the camera step.
     const wvx = 0.45, wvy = 0.95;
     const make = (id, name, ox, oy) => ({
       def: { id, name, rgb: "255, 214, 130", kind: "comet" },
@@ -202,7 +203,6 @@ async function finds(page) {
     const TAU = Math.PI * 2;
     const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
     const diff = (a, b) => Math.abs(wrap(a - b));
-    const worldBack = Math.atan2(-wvy, -wvx);
     const dpr = (bh.display && bh.display.dpr) || window.devicePixelRatio || 1;
     const measure = (f) => {
       const z = s.zoom || 1;
@@ -214,7 +214,7 @@ async function finds(page) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - hx) ** 2 + (d.y - hy) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;
@@ -239,7 +239,7 @@ async function finds(page) {
           const f = key === "gold" ? gold : twin;
           const ang = measure(f);
           if (ang == null) continue;
-          const err = diff(ang, worldBack);
+          const err = diff(ang, Math.atan2(-(wvy - phase.vy), -(wvx - phase.vx)));   // behind the on-screen motion
           row[key].checked++;
           if (err > row[key].worst) row[key].worst = err;
           if (err > 0.3 && !row[key].bad) row[key].bad = { i, err: +err.toFixed(3), phase: phase.name };
@@ -288,7 +288,7 @@ async function zoomStill(page) {
       for (const d of window.__tailDraws) {
         const dd = (d.x - hx) ** 2 + (d.y - hy) ** 2;
         if (dd < best) best = dd;
-        if (dd <= cap) near.push({ ...d, dd });
+        if (dd <= cap && !d.full) near.push({ ...d, dd });
       }
       const hit = near.filter(d => d.dd <= best + (4 * dpr) ** 2);
       if (!hit.length || best > cap) return null;

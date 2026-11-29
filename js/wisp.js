@@ -234,7 +234,8 @@ export class Wisp {
       if (w.trailT >= 4) {
         w.trailT = 0;
         if (w.trailLen === (this.anim.trailN || TRAIL_N)) { w.trail.copyWithin(0, 2); w.trailLen -= 2; }
-        w.trail[w.trailLen++] = w.x; w.trail[w.trailLen++] = w.y;
+        // camera-relative, so the trail is the wisp's path ON SCREEN (camera drift included)
+        w.trail[w.trailLen++] = w.x - state.camX; w.trail[w.trailLen++] = w.y - state.camY;
       }
     } else w.trailLen = 0;
   }
@@ -262,11 +263,11 @@ export class Wisp {
       const a = (i / n) * 0.3 * fade;
       const ts = s * (0.4 + 0.5 * i / n);
       ctx.globalAlpha = a;
-      ctx.drawImage(this.sprite, w.trail[i] + ox - ts, w.trail[i + 1] + oy - ts, ts * 2, ts * 2);
+      ctx.drawImage(this.sprite, w.trail[i] + vw / 2 - ts, w.trail[i + 1] + vh / 2 - ts, ts * 2, ts * 2);
       if (!reduceMotion && i + 2 < n) {
         const k = i * 1.7 + w.age * 0.02;
-        const mx = w.trail[i] + ox + Math.sin(k) * s * 0.9;
-        const my = w.trail[i + 1] + oy + Math.cos(k * 1.3) * s * 0.9;
+        const mx = w.trail[i] + vw / 2 + Math.sin(k) * s * 0.9;
+        const my = w.trail[i + 1] + vh / 2 + Math.cos(k * 1.3) * s * 0.9;
         const ms = s * 0.35;
         ctx.globalAlpha = a * 1.6;
         ctx.drawImage(this.mote, mx - ms, my - ms, ms * 2, ms * 2);
