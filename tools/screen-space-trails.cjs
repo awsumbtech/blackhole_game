@@ -132,7 +132,11 @@ const IN_PAGE = async () => {
       hist.push({ x: sx, y: sy });
       const rec = new Rec();
       ms.drawStreak(rec, sx, sy, 20, 40, 1, COL, 1.0, false, tailFn);
-      if (f === mark) last = { log: rec.log, sx, sy };
+      if (f === mark) {
+        const head = new Rec();
+        ms.drawHeat(head, sx, sy, 20, 40, 1);
+        last = { log: rec.log.filter(d => d.gco === "source-over"), train: rec.log.filter(d => d.gco === "screen"), head: head.log, sx, sy };
+      }
     }
     return { ms, last, hist };
   };
@@ -190,6 +194,19 @@ const IN_PAGE = async () => {
     let mono = L.length > 3;
     for (let i = 1; i < L.length; i++) if (L[i].alpha > L[i - 1].alpha + 1e-9 || L[i].h > L[i - 1].h + 1e-9) mono = false;
     out.meteorTaper = { slices: L.length, headAlpha: +(L[0] || {}).alpha, tailAlpha: +(L[L.length - 1] || {}).alpha, headH: +(L[0] || {}).h, tailH: +(L[L.length - 1] || {}).h, ok: mono && L[0].alpha > L[L.length - 1].alpha * 1.5 && L[0].h > L[L.length - 1].h };
+  }
+  // 4b. The painted train (white-yellow to orange) and hot head: behind the motion, fading from the head, head facing forward.
+  {
+    const r = flyMeteor(70, f => ({ x: 400 + f * 3, y: 100 + f * 0.8 }), f => ({ x: f * 0.5, y: 0 }));
+    const motion = Math.atan2(0.8, 2.5);
+    const L = r.last.train;
+    const b = behindStats(L, motion, r.last.sx, r.last.sy);
+    let mono = L.length > 8;
+    for (let i = 1; i < L.length; i++) if (L[i].alpha > L[i - 1].alpha + 1e-9 || L[i].h > L[i - 1].h + 1e-9) mono = false;
+    const hd = r.last.head.filter(d => d.gco === "lighter");
+    const headFwd = hd.length >= 2 && diff(hd[hd.length - 1].ang, motion) < 0.12;
+    const reach = L.length ? Math.hypot(L[L.length - 1].x - r.last.sx, L[L.length - 1].y - r.last.sy) : 0;
+    out.meteorPaintedTrain = { slices: L.length, worstRad: +b.worstRad.toFixed(3), mono, headFacesForward: headFwd, reach: +reach.toFixed(1), headAlpha: +(L[0] || {}).alpha, tailAlpha: +(L[L.length - 1] || {}).alpha, ok: L.length >= 20 && b.worstRad < 0.12 && b.centresBehind && mono && headFwd && reach > 100 && L[0].alpha > L[L.length - 1].alpha * 1.5 };
   }
   // 5. Length scales with speed, and fades with age once the meteor stops.
   {
@@ -289,7 +306,7 @@ const IN_PAGE = async () => {
       return { ion, dust };
     };
     const near = lens(0), far = lens(700);
-    out.cometNearer = { near, far, ok: near.ion > far.ion * 1.2 && near.dust >= far.dust };
+    out.cometNearer = { near, far, ok: near.ion > far.ion * 1.2 && near.dust > far.dust * 1.2 };
   }
 
   // 9. Particles: screen velocity (camera subtracted) and a gravity-bent path.

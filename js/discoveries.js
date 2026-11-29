@@ -203,8 +203,7 @@ export function drawDiscoveries(ctx, state, vw, vh, time, reduceMotion, dt = 1) 
       const star = { x: state.playerX + ox, y: state.playerY + oy, ref: Math.hypot(vw, vh) * 0.3 };
       const near = CometTail.nearness(Math.hypot(x - star.x, y - star.y), star.ref);
       if (spr) f.tail.drawPainted(ctx, x, y, spr, r * 7.2 * near, 0.55 * fade, reduceMotion, f.radius);
-      const rows = Theme.comets.variants();
-      if (rows.length) f.tail.drawIon(ctx, x, y, Theme.comets.sprite(rows[0].tail), r * 9 * near, 0.55 * fade, f.radius, star);
+      f.tail.drawIon(ctx, x, y, CometTail.ionSprite(), r * 9 * near, 0.55 * fade, f.radius, star);
     }
     const sp = findSprite(f.def), d = r * 8.3 * (0.96 + 0.04 * tw);
     const rot = reduceMotion ? 0.4 : time * 0.0003 + f.at;

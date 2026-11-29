@@ -12,15 +12,25 @@ green arrow = which way the object moves ON SCREEN; magenta rings = its recent o
 
 Each name has `.gif`, `.mp4` and `-strip.jpg` (5 frames, before on top, after below).
 
+More strips (before on top, after below; annotated, with a label per row):
+
+| Trail | Scenario | File |
+|---|---|---|
+| Particle streaks | the camera pans while a burst of sparks leaves the hole; green arrow = how the sparks move on screen | `particles-strip.jpg` |
+| Wisp trail | the player stays put and the camera pans, so the wisp crosses the screen; magenta rings = the recorded trail | `wisp-strip.jpg` |
+| Comet near vs far | two comets fly the same way at the same speed, one close to the hole, one far; cyan = hole-to-comet line | `nearfar-strip.jpg` |
+
+**Clean clips (no arrows, rings or labels)** are in `clean/`: `meteor-still`, `meteor-river`, `meteor-curve` and `comet-orbit`, each as `-after` and `-before` (`.gif`, `.mp4`, `-strip.jpg`), plus `particles-strip.jpg`, `wisp-strip.jpg` and `nearfar-strip.jpg` without overlays. They show the trails exactly as the game draws them.
+
 Regenerate: serve `main` and this branch on two ports, then
 `node capture.cjs <port> <dir> <meteor|comet|gold> <still|river|curve|orbit>` for each side, and `python3 compose.py <capDir> <outDir>`.
-`capture.cjs` and `compose.py` are proof tools, not part of the game or CI.
+`capture2.cjs <port> <dir> <particles|wisp|nearfar>` and `compose2.py <capDir> <outDir>` make the particle, wisp and near/far strips. All four scripts are proof tools, not part of the game or CI.
 
 ## Reference notes
 
 What each trail is in real life, and the rule the game now follows.
 
-**Meteor.** A meteor leaves a train: glowing ionised and excited air along the exact flight path, brightest where the meteor just was and fading after it passes. "Most trains last only a few seconds" (AMS Fireball FAQ); the afterglow "lasts a few seconds" (Cordonnier 2024); the brief wake behind the head lasts 1-10 s (NASA Leonid MAC). In the game the train is laid along the recorded on-screen path, brightest and widest at the head, narrowing and fading with distance and age, gone in about 2 s, and its length follows speed (a path can only be as long as the distance flown in that time).
+**Meteor.** (Look: a bright white-yellow head over the rock, and a luminous train behind it, white-yellow at the core fading through orange to nothing. Both are painted images, `assets/comets/comet-meteor-train.png` and `comet-meteor-head.png`, drawn additively along the recorded path; their tuning is the `meteor` block in `assets/comets/index.json`.) A meteor leaves a train: glowing ionised and excited air along the exact flight path, brightest where the meteor just was and fading after it passes. "Most trains last only a few seconds" (AMS Fireball FAQ); the afterglow "lasts a few seconds" (Cordonnier 2024); the brief wake behind the head lasts 1-10 s (NASA Leonid MAC). In the game the train is laid along the recorded on-screen path, brightest and widest at the head, narrowing and fading with distance and age, gone in about 2 s, and its length follows speed (a path can only be as long as the distance flown in that time).
 - https://www.amsmeteors.org/fireballs/faqf/ and https://www.amsmeteors.org/glossary/
 - https://doi.org/10.1029/2024JA032643
 - https://web.archive.org/web/20210318001330/http:/leonid.arc.nasa.gov/meteor.html

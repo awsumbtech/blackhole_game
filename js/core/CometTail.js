@@ -62,6 +62,15 @@ export class CometTail extends ScreenPath {
    * Closeness to the star, 1 at the reference distance. A comet nearer the
    * star than `ref` grows longer tails, a farther one shorter, within limits.
    */
+  /** The ion tail's picture: the index's "ion" id (assets/comets/index.json), else the first variant's tail. */
+  static ionSprite() {
+    const m = Theme.comets.meta();
+    const id = m && m.ion;
+    if (id && Theme.comets.sprite(id)) return Theme.comets.sprite(id);
+    const rows = Theme.comets.variants();
+    return rows.length ? Theme.comets.sprite(rows[0].tail) : null;
+  }
+
   static nearness(dist, ref) {
     if (!(ref > 0) || !Number.isFinite(dist)) return 1;
     const k = ref / Math.max(dist, ref * 0.2);
@@ -98,7 +107,7 @@ export class CometTail extends ScreenPath {
     }
     let any = this._ribbon(ctx, x, y, dust, len, a, r, !!still);
     if (star) {
-      const ion = Theme.comets.sprite(rows[0].tail);
+      const ion = CometTail.ionSprite();
       if (ion && this.drawIon(ctx, x, y, ion, r * CometTail.ION_LEN * this.near * k, alpha * CometTail.ION_ALPHA * k, r, star)) any = true;
     }
     return any;

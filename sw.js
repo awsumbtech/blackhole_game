@@ -120,6 +120,8 @@ const ASSETS = [
   "./assets/comets/comet-tail-silver.png",
   "./assets/comets/comet-sparkle-1.png",
   "./assets/comets/comet-sparkle-2.png",
+  "./assets/comets/comet-meteor-train.png",
+  "./assets/comets/comet-meteor-head.png",
   "./assets/rocks/pebble-1.png",
   "./assets/rocks/pebble-2.png",
   "./assets/rocks/pebble-3.png",

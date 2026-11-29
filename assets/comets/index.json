@@ -1,7 +1,9 @@
 {
   "kind": "comets",
   "version": 1,
-  "format": "named straight-alpha paintings. variants[] is the cyan/silver pairs. pivot is the source pixel on the anchor. No tint.",
+  "format": "named straight-alpha paintings. variants[] is the cyan/silver pairs. pivot is the source pixel on the anchor. No tint. The meteor block holds the hot meteor's train and head tuning; its pictures have roles train and head.",
+  "ion": "tail-cyan",
+  "meteor": { "train": "meteor-train", "head": "meteor-head", "life": 150, "slices": 32, "baseLen": 8, "lenGain": 5, "lenCap": 6, "underAlpha": 0.85, "trainAlpha": 1, "trainWidth": 2.6, "trainTaper": 0.2, "trainStart": 64, "headSize": 3.0, "headAlpha": 0.45 },
   "variants": [
     { "coma": "coma-cyan", "nucleus": "nucleus-1", "tail": "tail-cyan" },
     { "coma": "coma-silver", "nucleus": "nucleus-2", "tail": "tail-silver" }
@@ -13,6 +15,8 @@
     { "id": "coma-silver", "role": "coma", "file": "comet-coma-silver.png", "w": 256, "h": 256, "pivot": [128, 128] },
     { "id": "tail-cyan", "role": "tail", "file": "comet-tail-cyan.png", "w": 512, "h": 160, "pivot": [48, 80], "inkEndPx": 431 },
     { "id": "tail-silver", "role": "tail", "file": "comet-tail-silver.png", "w": 512, "h": 160, "pivot": [48, 80], "inkEndPx": 457 },
+    { "id": "meteor-train", "role": "train", "file": "comet-meteor-train.png", "w": 720, "h": 106, "pivot": [48, 52], "inkEndPx": 713 },
+    { "id": "meteor-head", "role": "head", "file": "comet-meteor-head.png", "w": 256, "h": 256, "pivot": [172, 128] },
     { "id": "sparkle-1", "role": "sparkle", "file": "comet-sparkle-1.png", "w": 64, "h": 64, "pivot": [32, 32] },
     { "id": "sparkle-2", "role": "sparkle", "file": "comet-sparkle-2.png", "w": 64, "h": 64, "pivot": [32, 32] }
   ]
