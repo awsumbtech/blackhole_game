@@ -2,7 +2,7 @@
 // (so edits show up right away); the cache is only the offline fallback.
 // Paths are relative so it works at the site root or in a subfolder.
 // Bump on each release so phones drop the old offline copy.
-const CACHE_NAME = "blackhole-v9.16.0";
+const CACHE_NAME = "blackhole-v9.16.3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -42,6 +42,7 @@ const ASSETS = [
   "./js/core/Backdrop.js",
   "./js/core/DebrisField.js",
   "./js/core/CometTail.js",
+  "./js/core/MeteorStreak.js",
   "./js/core/Comet.js",
   "./js/core/CometSparkle.js",
   "./js/core/SpaceRock.js",

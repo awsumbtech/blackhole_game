@@ -5,10 +5,11 @@ import { Body } from "./core/Body.js";
 // ─── RENDER ENGINE ───
 // All canvas drawing. Starfield, nebula, entities, black hole, effects, boundary.
 
-import { spriteFor, tailFor, heatFor, drawBlackHoleArt, getArtQuality } from "./art.js";
+import { spriteFor, drawBlackHoleArt, getArtQuality } from "./art.js";
 import { Comet } from "./core/Comet.js";
 import { CometSparkle } from "./core/CometSparkle.js";
 import { CometTail } from "./core/CometTail.js";
+import { MeteorStreak } from "./core/MeteorStreak.js";
 import { EdgeCue } from "./core/EdgeCue.js";
 import { RadarInstrument } from "./core/RadarInstrument.js";
 import { NeutronStar } from "./core/NeutronStar.js";
@@ -50,11 +51,14 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
       CometSparkle.note(e);
       e.tail.sample(e.x, e.y, dt, Math.hypot(w, h), still);
     }
+    if (e.hot && !e.consumed && !e.consuming) {
+      MeteorStreak.for(e).sample(e.x, e.y, dt, Math.hypot(w, h));
+    }
     const sx = e.x - camX + w / 2;
     const sy = e.y - camY + h / 2;
 
-    // Culling (margin covers coronas and comet tails)
-    const margin = e.hasTail ? e.radius * 21 + 24 : e.radius * 3.2 + 20;
+    // Culling (margin covers coronas, comet tails, and hot meteor streaks)
+    const margin = e.hasTail ? e.radius * 21 + 24 : (e.hot ? e.radius * 12 + 24 : e.radius * 3.2 + 20);
     if (sx < -margin || sx > w + margin || sy < -margin || sy > h + margin) continue;
 
     if (e.powerup) {
@@ -94,21 +98,10 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
     }
 
     // v9: a meteor entering hot: a glowing entry streak behind it (cools as it slows)
-    let heat = 0, hang = 0;
+    let streak = null;
     if (e.hot && !e.consuming && e.depthT >= 1) {
-      const speed = hypot(e.vx, e.vy);
-      heat = Math.min(1, speed / (e.baseSpeed || 1) * 0.9) * (still ? 0.6 : 1);
-      if (heat > 0.05) {
-        const t = tailFor(e.color, rpx, false, true);
-        if (t && t.c) {
-          hang = Math.atan2(e.vy, e.vx);
-          const len = r * (6 + Math.min(4, speed * 4)), hgt = r * 1.6;
-          ctx.globalAlpha = alpha * 0.85 * heat;
-          ctx.translate(sx, sy); ctx.rotate(hang + Math.PI);
-          ctx.drawImage(t.c, r * 0.2, -hgt / 2, len, hgt);
-          ctx.rotate(-hang - Math.PI); ctx.translate(-sx, -sy);
-        }
-      }
+      streak = MeteorStreak.for(e);
+      streak.drawStreak(ctx, sx, sy, r, rpx, alpha, e.color, e.baseSpeed, still);
     }
 
     if (e.type === "craft") {
@@ -187,16 +180,7 @@ export function drawEntities(ctx, entities, w, h, camX, camY, playerRadius, time
       ctx.drawImage(sp.c, sx - d / 2, sy - d / 2, d, d);
     }
     }
-    if (heat > 0.05) {
-      // the heated leading edge faces where it is going
-      const hs = heatFor(rpx), hd = hs.k * r;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = alpha * heat * 0.9;
-      ctx.translate(sx, sy); ctx.rotate(hang);
-      ctx.drawImage(hs.c, -hd / 2, -hd / 2, hd, hd);
-      ctx.rotate(-hang); ctx.translate(-sx, -sy);
-      ctx.globalCompositeOperation = "source-over";
-    }
+    if (streak) streak.drawHeat(ctx, sx, sy, r, rpx, alpha);
   }
   ctx.globalAlpha = 1;
 }

@@ -2,6 +2,16 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
+## v9.16.3 — Hot meteor entry streak direction (Nov 28 2026)
+
+A hot meteor's entry streak and heated leading rim now trail its actual world path instead of stored `(vx, vy)`, fixing sideways streaks in Comet Current rivers and removing the `hang = 0` fallback when no streak canvas is returned. The visual look is unchanged.
+
+- Added `MeteorStreak` (`js/core/MeteorStreak.js`), keyed per entity via `WeakMap` and sampled before culling so off-screen shower meteors enter the frame already aimed.
+- Follows `CometTail`'s world-step hold (`HOLD = 0.06`), frame-rate-independent turn ease (`FOLLOW = 0.7`), speed smoothing, and teleport jump-guard (`step > viewDiag`) rules; ignores camera pan, player steering, and zoom.
+- Fixes the `hang = 0` leading-heat fallback bug: `drawHeat` always reads the sampled heading (`this.ang + Math.PI`) instead of a local variable initialized to `0`, and un-aimed meteors draw neither streak nor heat until a real world step is observed.
+- Reuses the existing `tailFor` and `heatFor` caches unchanged (zero new code-drawn visuals). Living ship heading (`js/entities.js:123`) is unchanged and tracked separately.
+- Owner: `MeteorStreak` in `js/core/MeteorStreak.js`. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.16.3`.
+
 ## v9.16.0 — Quiet growth step (Nov 25 2026)
 
 A calm beat between tier-ups, so growing feels like something before the first reveal. Nothing else in the run changes.
