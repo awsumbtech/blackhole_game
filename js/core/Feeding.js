@@ -11,41 +11,41 @@ import { Body } from "./Body.js";
 import { wispReact } from "../wisp.js";
 import { POWERUPS, activatePowerup } from "../powerups.js";
 
-const hypot = (x, y) => Math.sqrt(x * x + y * y);   // 2-arg Math.hypot without the varargs cost
-function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
-
-// Largest single bite as a share of your mass. Growth is exponential, so this
-// (more than the galaxy target) sets the pace: ~6% => roughly 2.5-4 min per galaxy for a person.
-const MAX_BITE = 0.042;     // v4.1: worlds add food (reefs, rivers, aurora), so bites are a little smaller
-const MAX_BIG_BITE = 0.056;  // outgrown "bigger fish" are a slightly bigger treat
-const BREATHER_BITE = 0.055; // breathers: food is big and everywhere, so a smaller cap keeps it ~1-1.5 min
-const MIN_BITE_CAP = 6;
-const REGULAR_GAIN = 0.26;   // v4.1: share of a bite's mass you keep in regular galaxies (breathers 0.5)
-// v5: each galaxy now climbs only ~1 tier (instead of ~14x in size), so every
-// bite counts for less: "very small increments". These scale all of the above.
-const PACE = 0.16;
-const BREATHER_PACE = 0.095;
-// v6 "meatier bites": food is bigger and sparser, so each bite carries more but
-// the total time per galaxy is unchanged (tuned with the playtest bot).
-// gain scales what a bite gives, cap lifts the per-bite ceiling so big morsels count.
-// Per-galaxy factors keep each galaxy's v5.2 clear time (bot-measured, within ~10%).
-// v9.7: the view holds 24/44 of the old regular count (29/52 in a breather) and
-// food is ~20% wider. A first pass overshot Reef and Comet and undershot
-// Nursery (its ceiling replaces `cap`, so it did not get the raise). These
-// factors are what a 32s greedy drift matched to the old mass rate.
-const MEATY = { gain: 1.12, breatherGain: 1.12, cap: 3, byBiome: {
-  "Debris Reef": 0.66, "Comet Current": 0.63, "Planet Nursery": 0.56, "Ruined Armada": 0.53,
-  "Void Rift": 0.85, "Star Meadow": 0.56, "Neutron Forge": 0.54 },
-  // bite ceiling per galaxy (breathers and Armada are ceiling-bound, so this sets their pace)
-  // v9: Nursery, Void Rift and Meadow a little quicker; Comet and Armada stay the walls
-  // v9.7: Nursery and Meadow ceilings up so fewer worlds still clear on time. Armada's stays low.
-  capBiome: { "Debris Reef": 2.45, "Planet Nursery": 1.67, "Star Meadow": 1.67, "Ruined Armada": 1.2, "Neutron Forge": 2.3 } };
-// Calm bump: a soft, eased nudge away from something too big. No shake, the
-// combo just pauses, and it never costs mass.
-const BUMP_PUSH = 2.4;          // was a hard 7x speed kick
-const COMBO_PAUSE = 120;        // combo holds for 2s instead of resetting
-
 export class Feeding {
+  static hypot(x, y) { return Math.sqrt(x * x + y * y); }   // 2-arg Math.hypot without the varargs cost
+  static clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+  // Largest single bite as a share of your mass. Growth is exponential, so this
+  // (more than the galaxy target) sets the pace: ~6% => roughly 2.5-4 min per galaxy for a person.
+  static MAX_BITE = 0.042;     // v4.1: worlds add food (reefs, rivers, aurora), so bites are a little smaller
+  static MAX_BIG_BITE = 0.056;  // outgrown "bigger fish" are a slightly bigger treat
+  static BREATHER_BITE = 0.055; // breathers: food is big and everywhere, so a smaller cap keeps it ~1-1.5 min
+  static MIN_BITE_CAP = 6;
+  static REGULAR_GAIN = 0.26;   // v4.1: share of a bite's mass you keep in regular galaxies (breathers 0.5)
+  // v5: each galaxy now climbs only ~1 tier (instead of ~14x in size), so every
+  // bite counts for less: "very small increments". These scale all of the above.
+  static PACE = 0.16;
+  static BREATHER_PACE = 0.095;
+  // v6 "meatier bites": food is bigger and sparser, so each bite carries more but
+  // the total time per galaxy is unchanged (tuned with the playtest bot).
+  // gain scales what a bite gives, cap lifts the per-bite ceiling so big morsels count.
+  // Per-galaxy factors keep each galaxy's v5.2 clear time (bot-measured, within ~10%).
+  // v9.7: the view holds 24/44 of the old regular count (29/52 in a breather) and
+  // food is ~20% wider. A first pass overshot Reef and Comet and undershot
+  // Nursery (its ceiling replaces `cap`, so it did not get the raise). These
+  // factors are what a 32s greedy drift matched to the old mass rate.
+  static MEATY = { gain: 1.12, breatherGain: 1.12, cap: 3, byBiome: {
+    "Debris Reef": 0.66, "Comet Current": 0.63, "Planet Nursery": 0.56, "Ruined Armada": 0.53,
+    "Void Rift": 0.85, "Star Meadow": 0.56, "Neutron Forge": 0.54 },
+    // bite ceiling per galaxy (breathers and Armada are ceiling-bound, so this sets their pace)
+    // v9: Nursery, Void Rift and Meadow a little quicker; Comet and Armada stay the walls
+    // v9.7: Nursery and Meadow ceilings up so fewer worlds still clear on time. Armada's stays low.
+    capBiome: { "Debris Reef": 2.45, "Planet Nursery": 1.67, "Star Meadow": 1.67, "Ruined Armada": 1.2, "Neutron Forge": 2.3 } };
+  // Calm bump: a soft, eased nudge away from something too big. No shake, the
+  // combo just pauses, and it never costs mass.
+  static BUMP_PUSH = 2.4;          // was a hard 7x speed kick
+  static COMBO_PAUSE = 120;        // combo holds for 2s instead of resetting
+
   constructor(game) {
     this.game = game;
     this.state = game.state;
@@ -53,7 +53,7 @@ export class Feeding {
 
   meatyK() {
     const state = this.state;
-    return (MEATY.byBiome[state.biome.name] ?? 0.62) * (state.biome.breather ? MEATY.breatherGain : MEATY.gain);
+    return (Feeding.MEATY.byBiome[state.biome.name] ?? 0.62) * (state.biome.breather ? Feeding.MEATY.breatherGain : Feeding.MEATY.gain);
   }
 
   /** Per frame: combo timer, slurps in progress, bites, bumps, pickups. */
@@ -91,7 +91,7 @@ export class Feeding {
 
       const dx = e.x - state.playerX;
       const dy = e.y - state.playerY;
-      const dist = hypot(dx, dy);
+      const dist = Feeding.hypot(dx, dy);
 
       // Power-up pickup
       if (e.powerup) {
@@ -110,10 +110,10 @@ export class Feeding {
         const comboBonus = 1 + Math.min(state.comboCount, state.mode === "zen" ? 25 : state.ascMods.comboCap) * 0.01;
         const dbl = state.active.double > 0 ? 2 : 1;
         // Small absolute floor keeps the opening seconds snappy
-        const biteK = state.biome.breather ? BREATHER_BITE : (e.bigFish ? MAX_BIG_BITE : MAX_BITE);
-        const pace = state.biome.breather ? BREATHER_PACE : PACE;
-        const cap = Math.max(MIN_BITE_CAP, state.mass * biteK) * pace * (MEATY.capBiome[state.biome.name] ?? MEATY.cap);
-        const gk = (state.biome.breather ? 0.5 : REGULAR_GAIN) * this.meatyK() * pace;
+        const biteK = state.biome.breather ? Feeding.BREATHER_BITE : (e.bigFish ? Feeding.MAX_BIG_BITE : Feeding.MAX_BITE);
+        const pace = state.biome.breather ? Feeding.BREATHER_PACE : Feeding.PACE;
+        const cap = Math.max(Feeding.MIN_BITE_CAP, state.mass * biteK) * pace * (Feeding.MEATY.capBiome[state.biome.name] ?? Feeding.MEATY.cap);
+        const gk = (state.biome.breather ? 0.5 : Feeding.REGULAR_GAIN) * this.meatyK() * pace;
         // biome.gainK evens out pacing for galaxies whose mechanic adds a lot of food
         let gain = Math.min(e.mass * e.gainK * gk * (state.biome.gainK || 1) * comboBonus, cap) * dbl * worldMassMul();
         // v7 Ascension: perks (Appetite), supernova runs, and big-catch perks
@@ -165,7 +165,7 @@ export class Feeding {
 
     if (ateThisFrame > 0) {
       const avgTone = totalTone / ateThisFrame;
-      const massRatio = clamp(totalMassGained / (state.mass * 0.15), 0, 1);
+      const massRatio = Feeding.clamp(totalMassGained / (state.mass * 0.15), 0, 1);
       audio.playConsume(avgTone, massRatio, state.comboCount);
       if (state.comboCount >= 3 && state.comboCount % 3 === 0) audio.playComboChime(state.comboCount);
 
@@ -199,13 +199,13 @@ export class Feeding {
       state.playerVX += nx * into;
       state.playerVY += ny * into;
     }
-    state.playerVX += nx * BUMP_PUSH * ss;
-    state.playerVY += ny * BUMP_PUSH * ss;
+    state.playerVX += nx * Feeding.BUMP_PUSH * ss;
+    state.playerVY += ny * Feeding.BUMP_PUSH * ss;
     e.vx -= nx * 0.15 * e.baseSpeed;
     e.vy -= ny * 0.15 * e.baseSpeed;
 
     state.invuln = 60;
-    if (state.comboCount > 0) state.comboTimer = Math.max(state.comboTimer, COMBO_PAUSE);
+    if (state.comboCount > 0) state.comboTimer = Math.max(state.comboTimer, Feeding.COMBO_PAUSE);
     state.run.bumps += 1;
     state.stats.bumps += 1;
 
@@ -268,4 +268,5 @@ export class Feeding {
   }
 }
 
-export { MEATY };
+// Compat alias for js/core/index.js (kept untouched); Feeding.MEATY is the owner.
+export const MEATY = Feeding.MEATY;

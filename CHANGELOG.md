@@ -2,6 +2,14 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
+## v9.16.16 — Feeding class cleanup (Nov 29 2026)
+
+Internal Object-gate cleanup in `js/core/Feeding.js`. Eating, bumping, power-ups, pacing, visuals, and saves are unchanged.
+
+- Moved the 12 loose module-level declarations in `js/core/Feeding.js` (`hypot`, `clamp`, `MAX_BITE`, `MAX_BIG_BITE`, `BREATHER_BITE`, `MIN_BITE_CAP`, `REGULAR_GAIN`, `PACE`, `BREATHER_PACE`, `MEATY`, `BUMP_PUSH`, `COMBO_PAUSE`) onto `Feeding` as static methods and static class fields, keeping a one-line `export const MEATY = Feeding.MEATY` compatibility alias so `js/core/index.js` stays unchanged.
+- Added `tools/feeding-class-cleanup.cjs` verifying the Object gate on `js/core/Feeding.js` and regression-testing live eating, big catches, breather pacing, calm bumps, power-up pickups, and rival swallows.
+- Saves are unchanged (`SAVE_VERSION = 9`). Cache name is `blackhole-v9.16.16`.
+
 ## v9.16.1 — Loop friction (Nov 25 2026)
 
 The birth, the hints, and a rebirth are quieter to start. The birth animation and its length are the same.
