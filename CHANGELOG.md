@@ -2,6 +2,15 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
+## v9.16.17 — Pre-review gate and clean v97-review (Nov 29 2026)
+
+Test and CI hygiene update. Gameplay, visuals, audio, and saves are unchanged.
+
+- Added `tools/pre-review-gate.cjs` (`PreReviewGate`) and `tools/pre-review-baseline.json` to statically lint `js/core/*.js` (single `export class` matching filename, no new module-level `let`/`var`/functions/mutable containers/consts/non-class exports before or after the class, hard-coded variant masks, and procedural canvas calls), verify `sw.js` and asset manifests, and flag tests that unconditionally write into tracked repository directories. Pre-existing violations are reported without failing CI; any new violation fails immediately, backed by 9 built-in fixture checks.
+- Fixed `tools/v97-review.cjs` so writing `qa/v9.7/review-tests.json` requires `--write`; default runs print JSON to stdout and leave `qa/` untouched.
+- Registered `tools/pre-review-gate.cjs` in `.github/workflows/tests.yml`.
+- Saves are unchanged (`SAVE_VERSION = 9`). Cache name is `blackhole-v9.16.17`.
+
 ## v9.16.1 — Loop friction (Nov 25 2026)
 
 The birth, the hints, and a rebirth are quieter to start. The birth animation and its length are the same.

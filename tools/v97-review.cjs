@@ -1,6 +1,7 @@
 // v9.7 review checks. One command:
-//   node tools/v97-review.cjs [port]
-// Writes qa/v9.7/review-tests.json. Default port is 8091.
+//   node tools/v97-review.cjs [port] [--write]
+// Prints JSON to stdout without modifying qa/. Pass --write to refresh
+// qa/v9.7/review-tests.json. Default port is 8091.
 // Needs playwright-core under /tmp/pw (or PLAYWRIGHT_CORE) and Chrome.
 //
 // When assets/sky/golden_veil.jpg is replaced, re-shoot plain vs golden from the
@@ -12,8 +13,9 @@ const path = require("path");
 const { Browser } = require("./lib/browser.cjs");
 const { chromium } = Browser.playwrightCore();
 
-const ARGS = process.argv.slice(2).filter(a => a !== "--golden");
+const ARGS = process.argv.slice(2).filter(a => a !== "--golden" && a !== "--write");
 const GOLDEN = process.argv.includes("--golden");
+const WRITE = process.argv.includes("--write");
 const PORT = ARGS[0] || "8091";
 const OUT_DIR = path.join(__dirname, "..", "qa", "v9.7");
 const OUT = path.join(OUT_DIR, "review-tests.json");
@@ -433,8 +435,10 @@ async function main() {
   if (!result.idle.ok) { result.ok = false; result.notes.push("idle debris failed"); }
   if (errs.length) { result.ok = false; result.notes.push("console errors"); }
 
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(OUT, JSON.stringify(result, null, 2));
+  if (WRITE) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    fs.writeFileSync(OUT, JSON.stringify(result, null, 2));
+  }
   console.log(JSON.stringify(result, null, 2));
   await browser.close();
   if (!result.ok) process.exit(1);
