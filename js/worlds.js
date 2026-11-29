@@ -6,7 +6,7 @@
 // finds the same reefs, rivers and pulsars.
 
 import { CurrentStream } from "./core/CurrentStream.js";
-import { EdgeCue } from "./core/EdgeCue.js";
+import { WorldOverlay } from "./core/WorldOverlay.js";
 import { NeutronStar } from "./core/NeutronStar.js";
 import { PulsarBeam } from "./core/PulsarBeam.js";
 import { RadarInstrument } from "./core/RadarInstrument.js";
@@ -828,49 +828,7 @@ const DRAW = {
 
 /** Screen-space: arrival names and gentle edge hints toward a landmark. */
 export function drawWorldsOverlay(ctx, state, w, h, breath) {
-  if (!W) return;
-  if (W.banner) {
-    const t = W.banner.age;
-    const a = t < 60 ? smooth(t / 60) : t > 240 ? 1 - smooth((t - 240) / 90) : 1;
-    ctx.save();
-    ctx.globalAlpha = 0.55 * a;
-    ctx.font = "300 17px Outfit, system-ui, sans-serif";
-    if ("letterSpacing" in ctx) ctx.letterSpacing = "4px";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#e9edff";
-    ctx.shadowColor = "rgba(150, 160, 255, 0.6)";
-    ctx.shadowBlur = 12;
-    // Short landscape screens: the top HUD already owns y < ~100, so the name sits below it.
-    const by = h < 520 ? Math.max(112, h * 0.34) : h * 0.2;
-    ctx.fillText(W.banner.text.toUpperCase(), w / 2, by);
-    ctx.restore();
-  }
-  const hint = W.hint, lm = hint.lm || hint.last;
-  if (hint.a > 0.02 && lm) {
-    const z = state.zoom;
-    const sx = (px(lm.x) - state.camX) * z + w / 2, sy = (py(lm.y) - state.camY) * z + h / 2;
-    if (sx > 0 && sx < w && sy > 0 && sy < h) return;
-    const px = (state.playerX - state.camX) * z + w / 2, py = (state.playerY - state.camY) * z + h / 2;
-    const ang = Math.atan2(sy - py, sx - px);
-    const m = 34, bottom = h - 120;
-    const cx = Math.cos(ang), cy = Math.sin(ang);
-    let k = Infinity;
-    if (cx > 0) k = Math.min(k, (w - m - px) / cx); else if (cx < 0) k = Math.min(k, (m - px) / cx);
-    if (cy > 0) k = Math.min(k, (bottom - py) / cy); else if (cy < 0) k = Math.min(k, (m + 50 - py) / cy);
-    const ex = px + cx * k, ey = py + cy * k;
-    const a = hint.a * (0.7 + breath * 0.3);
-    ctx.save();
-    EdgeCue.draw(ctx, ex, ey, ang, 0.55 * a, 0);
-    ctx.restore();
-    ctx.save();
-    ctx.globalAlpha = 0.5 * a;
-    ctx.font = "400 11px Outfit, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = `rgba(${lm.rgb}, 1)`;
-    const tx = Math.max(50, Math.min(w - 50, ex - cx * 30)), ty = Math.max(70, Math.min(bottom - 10, ey - cy * 26 + 4));
-    ctx.fillText(lm.name, tx, ty);
-    ctx.restore();
-  }
+  WorldOverlay.draw(ctx, W, state, w, h, breath, px, py);
 }
 
 /** Minimap overlay: painted current wisps and landmark pips inside the glass. */
