@@ -49,6 +49,7 @@ const ASSETS = [
   "./js/core/SpaceDust.js",
   "./js/core/CurrentStream.js",
   "./js/core/EdgeCue.js",
+  "./js/core/WorldOverlay.js",
   "./js/core/RadarInstrument.js",
   "./js/core/PulsarBeam.js",
   "./js/core/NeutronStar.js",
