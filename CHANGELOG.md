@@ -2,6 +2,15 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
+## v9.16.15 — Save flow-in and storage guards (Nov 29 2026)
+
+Three defensive persistence fixes in `js/save.js`. Gameplay, visuals, and the save format are unchanged.
+
+- **Keep mid-galaxy progress during galaxy flow-in:** `save()` now checks `state.transitionPhase === "flowin"` (matching `GalaxyFlow`), instead of the retired `"fadein"` string. Autosaves and tab-hide saves during a 2.2 s galaxy arrival no longer drop `run` progress on reload; `"flowout"` still clears `run` as before.
+- **Storage-safe backup export and restore:** `exportCode()` now serializes live play state in memory and catches storage errors instead of throwing `SecurityError` or returning empty/stale data when `localStorage` is blocked or full. `writeBackup()` catches storage errors and returns `{ ok: true }` or `{ ok: false, err }` instead of throwing `QuotaExceededError`/`SecurityError`.
+- **Reject array JSON saves:** `normalize()` and `parseCode()` now reject `Array.isArray(raw)` so `"[]"` in `localStorage` returns `null` rather than hydrating as a fake v1 save.
+- Saves are unchanged (`SAVE_VERSION = 9`). Cache name is `blackhole-v9.16.15`.
+
 ## v9.16.1 — Loop friction (Nov 25 2026)
 
 The birth, the hints, and a rebirth are quieter to start. The birth animation and its length are the same.

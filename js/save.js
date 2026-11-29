@@ -57,45 +57,49 @@ export function setSaveSuspended(on) { suspended = !!on; }
 export function isSaveSuspended() { return suspended; }
 export const SAVE_STORAGE_KEY = SAVE_KEY;
 
+function serialize(state) {
+  // Once a galaxy is credited (flowing into the next), save as if already in the
+  // next galaxy so a reload can't re-earn the same rewards.
+  const credited = !!state.galaxyCredited;
+  const inPlay = !state.transitioning || state.transitionPhase === "flowin";
+  const data = {
+    version: SAVE_VERSION,
+    galaxy: credited ? state.galaxy + 1 : state.galaxy,
+    bestGalaxy: Math.max(state.bestGalaxy, credited ? state.galaxy + 1 : state.galaxy),
+    totalConsumed: state.totalConsumed,
+    audioEnabled: state.audioEnabled,
+    volume: state.volume,
+    stats: state.stats,
+    records: state.records,
+    seenHints: state.seenHints,
+    settings: state.settings,
+    lastActive: Date.now(),
+    floorMass: state.floorMass,
+    bestTier: state.bestTier || 0,
+    asc: state.asc,
+    zenNotes: state.zenNotes || [],
+    run: (!credited && inPlay && state.run) ? {
+      galaxy: state.galaxy,
+      mass: state.mass,
+      time: state.run.time,
+      eaten: state.run.eaten,
+      bestCombo: state.run.bestCombo,
+      bigFish: state.run.bigFish,
+      powerups: state.run.powerups,
+      bumps: state.run.bumps,
+      startBestCombo: state.run.startBestCombo,
+      goalCount: state.goalCount || 0
+    } : null
+  };
+  return JSON.stringify(data);
+}
+
 export function save(state) {
   if (suspended) return;
   // v7: a Zen session never touches your journey; it was saved before the session began
   if (state.mode === "zen") return;
   try {
-    // Once a galaxy is credited (flowing into the next), save as if already in the
-    // next galaxy so a reload can't re-earn the same rewards.
-    const credited = !!state.galaxyCredited;
-    const inPlay = !state.transitioning || state.transitionPhase === "fadein";
-    const data = {
-      version: SAVE_VERSION,
-      galaxy: credited ? state.galaxy + 1 : state.galaxy,
-      bestGalaxy: Math.max(state.bestGalaxy, credited ? state.galaxy + 1 : state.galaxy),
-      totalConsumed: state.totalConsumed,
-      audioEnabled: state.audioEnabled,
-      volume: state.volume,
-      stats: state.stats,
-      records: state.records,
-      seenHints: state.seenHints,
-      settings: state.settings,
-      lastActive: Date.now(),
-      floorMass: state.floorMass,
-      bestTier: state.bestTier || 0,
-      asc: state.asc,
-      zenNotes: state.zenNotes || [],
-      run: (!credited && inPlay && state.run) ? {
-        galaxy: state.galaxy,
-        mass: state.mass,
-        time: state.run.time,
-        eaten: state.run.eaten,
-        bestCombo: state.run.bestCombo,
-        bigFish: state.run.bigFish,
-        powerups: state.run.powerups,
-        bumps: state.run.bumps,
-        startBestCombo: state.run.startBestCombo,
-        goalCount: state.goalCount || 0
-      } : null
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    localStorage.setItem(SAVE_KEY, serialize(state));
   } catch {}
 }
 
@@ -113,7 +117,7 @@ export function load() {
 }
 
 function normalize(raw) {
-  if (!raw || typeof raw !== "object") return null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
   const fromV1 = !raw.version;
   const stats = { ...defaultStats(), ...(raw.stats || {}) };
@@ -195,8 +199,17 @@ function fromB64(b64) {
 
 /** Save now, then return the backup code for the current journey. */
 export function exportCode(state) {
-  save(state);
-  const json = localStorage.getItem(SAVE_KEY) || "{}";
+  let json = null;
+  if (!suspended && state && state.mode !== "zen") {
+    try {
+      json = serialize(state);
+      localStorage.setItem(SAVE_KEY, json);
+    } catch {}
+  }
+  if (!json) {
+    try { json = localStorage.getItem(SAVE_KEY); } catch {}
+  }
+  if (!json) json = "{}";
   return CODE_PREFIX + toB64(json) + "." + fnv(json);
 }
 
@@ -213,7 +226,7 @@ export function parseCode(code) {
   if (fnv(json) !== body.slice(dot + 1)) return { ok: false, err: "The code doesn't check out (part of it may be missing)." };
   let raw;
   try { raw = JSON.parse(json); } catch { return { ok: false, err: "The code looks damaged." }; }
-  if (!raw || typeof raw !== "object" || !(raw.galaxy >= 1 && raw.galaxy < 100000)) return { ok: false, err: "That backup has no journey in it." };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !(raw.galaxy >= 1 && raw.galaxy < 100000)) return { ok: false, err: "That backup has no journey in it." };
   if ((raw.version || 1) > SAVE_VERSION) return { ok: false, err: "That backup is from a newer version of the game. Update first." };
   const data = normalize(raw);
   if (!data) return { ok: false, err: "That backup has no journey in it." };
@@ -222,6 +235,11 @@ export function parseCode(code) {
 
 /** Replace the stored save with a checked backup (caller reloads). */
 export function writeBackup(json) {
-  if (suspended) return;
-  localStorage.setItem(SAVE_KEY, json);
+  if (suspended) return { ok: false, err: "Saves are paused in dev mode." };
+  try {
+    localStorage.setItem(SAVE_KEY, json);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, err: (e && e.message) || "Couldn't write backup to storage." };
+  }
 }
