@@ -1,159 +1,132 @@
 // ─── CometTail ───
-// One job: a comet's painted plume follows the path that comet actually
-// traveled, in the world. The player, the camera and the zoom are not part
-// of the step. +x of the painting is the plume, so each slice is turned to
-// the local trailing tangent. This file does not draw a new shape.
+// One job: a comet's two painted tails, as the eye sees them on screen.
+//   Dust tail: broad and pale, it follows the path the comet actually
+//   travelled ON SCREEN (ScreenPath, camera-relative), curving back along
+//   it, brightest at the head and tapering to nothing.
+//   Ion tail: thin, blue and straight, it points directly away from the
+//   star (the black hole's light) whatever way the comet is moving.
+// Both lengthen as the comet gets closer to the star. The paintings are the
+// catalog's tail-cyan (ion) and tail-silver (dust); +x of a painting is the
+// tail. This file does not draw a new shape.
 
 import { Theme } from "./Theme.js";
+import { ScreenPath } from "./ScreenPath.js";
 
-export class CometTail {
-  static TAU = Math.PI * 2;
-  static CAP = 64;
-  static SLICES = 64;
+export class CometTail extends ScreenPath {
   // Short wisps use fewer, wider slices so a joint is never a subpixel.
   // A real bend keeps enough slices to stay smooth.
+  static SLICES = 128;
   static MIN_SLICE = 3.6;
   static MIN_CURVE = 34;
-  static MIN_GAP = 1.5;
-  // Per frame-time (dt 1 = one 60Hz frame). A slower step than this keeps the
-  // last heading. FOLLOW is how much of the new heading is taken in one frame.
-  static HOLD = 0.06;
-  static FOLLOW = 0.7;
   // Device pixels added to a chord when a rotated joint needs it.
   // Left at 0 unless a measured hairline asks for a fraction of a pixel.
   static PAD_PX = 0.5;
-
-  static wrap(a) {
-    a = (a + Math.PI) % CometTail.TAU;
-    if (a < 0) a += CometTail.TAU;
-    return a - Math.PI;
-  }
+  // Ion tail: thin, longer than the dust tail, independent of the comet's speed.
+  static ION_LEN = 11;
+  static ION_WIDTH = 0.34;
+  static ION_ALPHA = 0.8;
+  // Closeness to the star: length scales with REF / distance, clamped.
+  static NEAR_MIN = 0.6;
+  static NEAR_MAX = 1.3;
 
   constructor(ang = 0) {
-    this.ang = ang;
-    this.have = false;
-    this.aimed = false;
-    this.sx = 0;
-    this.sy = 0;
-    this.xs = new Float64Array(CometTail.CAP);
-    this.ys = new Float64Array(CometTail.CAP);
-    this.head = 0;
-    this.count = 0;
-    this.speed = 0;
+    super(ang);
     this.phase = 0;
-    this.span = 0;
     this.wobble = ang * 2.3 + 1.1;
-    this.at = { x: 0, y: 0, ang: 0 };
-    this.q0 = { x: 0, y: 0, ang: 0 };
-    this.q1 = { x: 0, y: 0, ang: 0 };
+    this.at = { x: 0, y: 0, ang: 0, age: 0 };
+    this.q0 = { x: 0, y: 0, ang: 0, age: 0 };
+    this.q1 = { x: 0, y: 0, ang: 0, age: 0 };
     this.vx = new Float64Array(CometTail.SLICES + 1);
     this.vy = new Float64Array(CometTail.SLICES + 1);
     this.slices = 0;
-  }
-
-  /** Forget the last world position. A teleport must not aim the tail. */
-  reset() {
-    this.have = false;
-    this.aimed = false;
-    this.count = 0;
-    this.head = 0;
-    this.speed = 0;
+    this.ionAng = 0;
+    this.near = 1;
   }
 
   /**
-   * x, y: where the head is in the world. Steering, the camera and zoom do
-   * not move this point, so they do not swing the tail. dt is frame-time.
-   * A step longer than `limit` (the view diagonal, in world units) is a
-   * respawn or a wrap: drop the path, do not spin toward it.
-   * `still` freezes the billow phase (Reduce Motion). The path still records.
+   * x, y: where the head is on screen (world minus camera), so the camera,
+   * the river and the zoom ease swing the tail the way the eye sees it. dt is
+   * frame-time. A step longer than `limit` (the view diagonal) is a respawn or
+   * a wrap: drop the path, do not spin toward it. `still` freezes the billow
+   * phase (Reduce Motion). The path still records.
    */
   sample(x, y, dt = 1, limit = Infinity, still = false) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const frames = dt > 0 ? dt : 0;
-    if (!still) this.phase += frames * 0.05;
+    if (!still) this.phase += (dt > 0 ? dt : 0) * 0.05;
+    super.sample(x, y, dt, limit);
+  }
 
-    if (!this.have) {
-      this.sx = x;
-      this.sy = y;
-      this.have = true;
-      this.count = 1;
-      this.head = 0;
-      this.xs[0] = x;
-      this.ys[0] = y;
-      this.speed = 0;
-      return;
-    }
+  _length() { return this.length(); }
 
-    const dx = x - this.sx;
-    const dy = y - this.sy;
-    const step = Math.hypot(dx, dy);
-    if (step > limit) {
-      this.count = 1;
-      this.head = 0;
-      this.xs[0] = x;
-      this.ys[0] = y;
-      this.speed = 0;
-      this.sx = x;
-      this.sy = y;
-      return;
-    }
-
-    const inst = frames > 0 ? step / frames : 0;
-    if (frames > 0) {
-      const rate = inst >= this.speed ? 0.62 : 0.09;
-      const take = 1 - Math.pow(1 - rate, frames);
-      this.speed += (inst - this.speed) * take;
-    }
-    if (step >= CometTail.HOLD * frames && frames > 0) {
-      const target = Math.atan2(-dy, -dx);
-      if (!this.aimed) {
-        this.ang = target;
-        this.aimed = true;
-      } else {
-        const take = 1 - Math.pow(1 - CometTail.FOLLOW, frames);
-        this.ang += CometTail.wrap(target - this.ang) * take;
-      }
-    }
-    this._push(x, y);
-    this.sx = x;
-    this.sy = y;
+  /**
+   * Closeness to the star, 1 at the reference distance. A comet nearer the
+   * star than `ref` grows longer tails, a farther one shorter, within limits.
+   */
+  static nearness(dist, ref) {
+    if (!(ref > 0) || !Number.isFinite(dist)) return 1;
+    const k = ref / Math.max(dist, ref * 0.2);
+    return Math.max(CometTail.NEAR_MIN, Math.min(CometTail.NEAR_MAX, k));
   }
 
   /**
-   * World point `dist` behind the head along the recorded wake.
-   * `out` receives x, y and the local trailing angle. False when there is
-   * no curve yet, so the caller can fall back to `ang`.
+   * Food comet. The dust tail (broad, pale, along the on-screen path) and the
+   * ion tail (thin, blue, straight away from the star) both start at the
+   * comet. `star` is {x, y, ref}: the light in the same space as x, y, and the
+   * distance at which the tails have their normal length. Without it only the
+   * dust tail draws. `speed` is the caller's own step; the smoothed on-screen
+   * step wins when it is larger. `still` holds the billow. `consume` (0..1)
+   * shrinks and fades both tails as the comet is eaten.
    */
-  pointAt(dist, out) {
-    if (!out || this.count < 2 || !Number.isFinite(dist)) return false;
-    const rec = this._length();
-    if (!(rec > 0.5)) return false;
-    const d = dist <= 0 ? 0 : (dist < rec ? dist : rec);
-    this._place(d, out);
-    return true;
-  }
-
-  /**
-   * Food comet. `variant` is 0 cyan or 1 silver. The plume's head sits on
-   * the comet. `speed` is the caller's own step; the smoothed world step
-   * wins when it is larger. `still` holds the billow. `consume` (0..1)
-   * shrinks and fades the trail as the comet is eaten.
-   */
-  drawComet(ctx, x, y, r, alpha, color, rpx, speed, variant = 0, still = false, consume = 0) {
+  drawComet(ctx, x, y, r, alpha, color, rpx, speed, variant = 0, still = false, consume = 0, star = null) {
     const rows = Theme.comets.variants();
     if (!rows.length || !(alpha > 0) || !(r > 0)) return false;
-    const row = rows[((variant % rows.length) + rows.length) % rows.length];
-    const spr = Theme.comets.sprite(row.tail);
-    if (!spr) return false;
+    // Ion = the catalog's first (blue) plume. Dust = this comet's own plume, or the next row when
+    // its own is the blue one, so a comet never has two blue tails. A missing painting falls back.
+    const own = rows[((variant % rows.length) + rows.length) % rows.length];
+    const dustRow = own === rows[0] && rows.length > 1 ? rows[1] : own;
+    const dust = Theme.comets.sprite(dustRow.tail) || Theme.comets.sprite(own.tail) || Theme.comets.sprite(rows[0].tail);
+    if (!dust) return false;
     const real = Math.max(this.speed, speed || 0);
-    let len = r * this._plume(real);
+    this.near = star ? CometTail.nearness(Math.hypot(x - star.x, y - star.y), star.ref) : 1;
+    let len = r * this._plume(real) * this.near;
     let a = alpha * this._presence(real);
+    let k = 1;
     if (consume > 0) {
-      const k = Math.pow(Math.max(0, 1 - Math.min(1, consume)), 1.6);
+      k = Math.pow(Math.max(0, 1 - Math.min(1, consume)), 1.6);
       len *= k;
       a *= k;
     }
-    return this._ribbon(ctx, x, y, spr, len, a, r, !!still);
+    let any = this._ribbon(ctx, x, y, dust, len, a, r, !!still);
+    if (star) {
+      const ion = Theme.comets.sprite(rows[0].tail);
+      if (ion && this.drawIon(ctx, x, y, ion, r * CometTail.ION_LEN * this.near * k, alpha * CometTail.ION_ALPHA * k, r, star)) any = true;
+    }
+    return any;
+  }
+
+  /**
+   * The ion tail: one straight painted plume from the head directly away from
+   * the star, thin and blue. It ignores which way the comet is moving.
+   */
+  drawIon(ctx, x, y, spr, len, alpha, r, star) {
+    if (!spr || !spr.ok || !(len > 0) || !(alpha > 0) || !(spr.w > 0) || !(spr.h > 0) || !star) return false;
+    const dx = x - star.x;
+    const dy = y - star.y;
+    if (!(Math.hypot(dx, dy) > 1e-3)) return false;
+    this.ionAng = Math.atan2(dy, dx);
+    const srcEnd = this._inkEnd(spr);
+    const ay = spr.pivot[1] / spr.h;
+    const drawH = len * (spr.h / spr.w) * CometTail.ION_WIDTH;
+    const destX = -(spr.pivot[0] / spr.w) * len;
+    const drawW = (srcEnd / spr.w) * len;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(this.ionAng);
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = alpha;
+    const ok = Theme.comets.blitSlice(ctx, spr, 0, 0, srcEnd, spr.h, destX, -ay * drawH, drawW, drawH);
+    ctx.restore();
+    return !!ok;
   }
 
   /**
@@ -182,94 +155,6 @@ export class CometTail {
     return 0.42 + (0.92 - 0.42) * ((v - 0.05) / 0.55);
   }
 
-  _gap() {
-    const parts = CometTail.CAP - 2;
-    const want = this.span > CometTail.MIN_GAP * parts ? this.span / parts : CometTail.MIN_GAP;
-    return want > CometTail.MIN_GAP ? want : CometTail.MIN_GAP;
-  }
-
-  _push(x, y) {
-    const cap = CometTail.CAP;
-    if (this.count < 1) {
-      this.head = 0;
-      this.count = 1;
-      this.xs[0] = x;
-      this.ys[0] = y;
-      return;
-    }
-    if (this.count === 1) {
-      const d = Math.hypot(x - this.xs[this.head], y - this.ys[this.head]);
-      if (!(d > 0)) {
-        this.xs[this.head] = x;
-        this.ys[this.head] = y;
-        return;
-      }
-      this.head = (this.head + 1) % cap;
-      this.count = 2;
-      this.xs[this.head] = x;
-      this.ys[this.head] = y;
-      return;
-    }
-    this.xs[this.head] = x;
-    this.ys[this.head] = y;
-    const prev = (this.head - 1 + cap) % cap;
-    if (Math.hypot(x - this.xs[prev], y - this.ys[prev]) >= this._gap()) {
-      this.head = (this.head + 1) % cap;
-      if (this.count < cap) this.count++;
-      this.xs[this.head] = x;
-      this.ys[this.head] = y;
-    }
-  }
-
-  _length() {
-    const cap = CometTail.CAP;
-    let n = 0;
-    let idx = this.head;
-    for (let k = 0; k < this.count - 1; k++) {
-      const prev = (idx - 1 + cap) % cap;
-      n += Math.hypot(this.xs[prev] - this.xs[idx], this.ys[prev] - this.ys[idx]);
-      idx = prev;
-    }
-    return n;
-  }
-
-  /** Point `dist` behind the head. Past the recorded curve, extend on the oldest tangent. */
-  _place(dist, out) {
-    out.x = this.xs[this.head];
-    out.y = this.ys[this.head];
-    out.ang = this.ang;
-    if (!(dist > 0) || this.count < 2) return;
-    const cap = CometTail.CAP;
-    let remain = dist;
-    let idx = this.head;
-    const last = this.count - 1;
-    for (let k = 0; k < last; k++) {
-      const prev = (idx - 1 + cap) % cap;
-      const dx = this.xs[prev] - this.xs[idx];
-      const dy = this.ys[prev] - this.ys[idx];
-      const seg = Math.hypot(dx, dy);
-      if (seg > 1e-6) {
-        if (remain <= seg) {
-          const t = remain / seg;
-          out.x = this.xs[idx] + dx * t;
-          out.y = this.ys[idx] + dy * t;
-          out.ang = Math.atan2(dy, dx);
-          return;
-        }
-        remain -= seg;
-      }
-      idx = prev;
-    }
-    const oldest = idx;
-    const newer = (oldest + 1) % cap;
-    let dx = this.xs[oldest] - this.xs[newer];
-    let dy = this.ys[oldest] - this.ys[newer];
-    const seg = Math.hypot(dx, dy) || 1;
-    out.x = this.xs[oldest] + dx / seg * remain;
-    out.y = this.ys[oldest] + dy / seg * remain;
-    out.ang = Math.atan2(dy, dx);
-  }
-
   /** Painted columns from the manifest. Missing value uses the whole picture. */
   _inkEnd(spr) {
     const raw = spr.inkEndPx > 0 ? spr.inkEndPx : spr.w;
@@ -280,16 +165,20 @@ export class CometTail {
   /** Fewer slices on a short or straight wisp. A bend keeps a silky count. */
   _countSlices(active, reach) {
     let curved = false;
+    let turn = 0;
     if (this.count >= 3 && reach > 2) {
       this._place(Math.min(reach * 0.18, 4), this.q0);
       this._place(reach * 0.82, this.q1);
-      curved = Math.abs(CometTail.wrap(this.q1.ang - this.q0.ang)) > 0.45;
+      turn = Math.abs(CometTail.wrap(this.q1.ang - this.q0.ang));
+      curved = turn > 0.45;
     }
     const minW = CometTail.MIN_SLICE > 0.4 ? CometTail.MIN_SLICE : 2.6;
     let n = Math.ceil(active / minW);
     if (curved) {
       const floor = CometTail.MIN_CURVE > 8 ? CometTail.MIN_CURVE : 36;
       if (n < floor) n = floor;
+      const smooth = Math.ceil(turn / 0.035);   // a sharp bend needs more slices to stay seamless
+      if (n < smooth) n = smooth;
     }
     if (n < 4) n = 4;
     if (n > CometTail.SLICES) n = CometTail.SLICES;
@@ -402,8 +291,13 @@ export class CometTail {
         fade = 1 - u * u * 0.45;
       }
       const a = alpha * fade;
-      let drawW = segLen + pad;
       let ang = Math.atan2(dy, dx);
+      // On a tight bend the outer edges of neighbouring slices fan apart. Widen by the fan so they meet.
+      let bend = 0;
+      if (i > 0) bend += Math.abs(CometTail.wrap(ang - Math.atan2(y0 - this.vy[i - 1], x0 - this.vx[i - 1])));
+      if (i < N - 1) bend += Math.abs(CometTail.wrap(Math.atan2(this.vy[i + 2] - y1, this.vx[i + 2] - x1) - ang));
+      const fan = Math.min(drawH * 0.3, drawH * bend * 0.9);
+      let drawW = segLen + pad + fan;
       let mx = (x0 + x1) / 2;
       let my = (y0 + y1) / 2;
       let destX = -drawW / 2;

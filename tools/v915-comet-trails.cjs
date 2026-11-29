@@ -61,9 +61,9 @@ function filesGate() {
   const wired = tail.indexOf("blitSlice") >= 0
     && /static CAP = 128/.test(spark)
     && /static PER = 6/.test(spark)
-    && render.indexOf("e.tail.sample(e.x, e.y, dt, Math.hypot(w, h), still)") >= 0
+    && render.indexOf("e.tail.sample(e.x - camX, e.y - camY, dt, Math.hypot(w, h), still)") >= 0
     && render.indexOf("e.consuming ? e.consumeProgress : 0") >= 0
-    && finds.indexOf("f.tail.sample(f.x, f.y, dt, Math.hypot(vw, vh), reduceMotion)") >= 0
+    && finds.indexOf("f.tail.sample(f.x - state.camX, f.y - state.camY, dt, Math.hypot(vw, vh), reduceMotion)") >= 0
     && finds.indexOf("reduceMotion)") >= 0;
   const ok = release.ok && slice && inkOk && wired
     && owners.every(o => o.classes === 1 && !o.looseFn && !o.looseState && !o.procedural);
@@ -566,7 +566,7 @@ async function main() {
       const line = new CometTail(th + Math.PI);
       for (let i = 0; i <= 120; i++) line.sample(Math.cos(th) * i * 1.8, Math.sin(th) * i * 1.8, 1, 1e6, true);
       const hx = 320, hy = 240;
-      line.drawComet(sg, hx, hy, rr, 1, "", rr, 1.8, 0, true, 0);
+      line.drawPainted(sg, hx, hy, Theme.comets.sprite("tail-cyan"), rr * line._plume(Math.max(line.speed, 1.8)), line._presence(Math.max(line.speed, 1.8)), true, rr);   // the cyan painting through the same ribbon
       const simg = sg.getImageData(0, 0, straight.width, straight.height).data;
       const active = rr * line._plume(Math.max(line.speed, 1.8));
       const reach = ((srcEnd - pivot) / sw0) * active;
@@ -604,7 +604,7 @@ async function main() {
         curveTail.sample(R * Math.sin(a), R * (1 - Math.cos(a)), 1, 1e6, true);
       }
       const cx = 340, cy = 400;
-      curveTail.drawComet(bg, cx, cy, rr, 1, "", rr, curveTail.speed, 0, true, 0);
+      curveTail.drawPainted(bg, cx, cy, Theme.comets.sprite("tail-cyan"), rr * curveTail._plume(curveTail.speed), curveTail._presence(curveTail.speed), true, rr);
       const bimg = bg.getImageData(0, 0, bent.width, bent.height).data;
       const activeB = Math.min(rr * curveTail._plume(curveTail.speed), Math.max(rr * 2.2, curveTail._length() * 1.15));
       const ink = ((srcEnd - pivot) / sw0) * activeB;

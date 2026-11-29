@@ -43,6 +43,7 @@ const ASSETS = [
   "./js/core/DebrisField.js",
   "./js/core/CometTail.js",
   "./js/core/MeteorStreak.js",
+  "./js/core/ScreenPath.js",
   "./js/core/Comet.js",
   "./js/core/CometSparkle.js",
   "./js/core/SpaceRock.js",

@@ -18,7 +18,7 @@ import { breathPhase } from "./breath.js";
 
 const hypot = (x, y) => Math.sqrt(x * x + y * y);   // 2-arg Math.hypot without the varargs cost
 // per-frame option bags, reused so drawing doesn't allocate
-const PT_OPTS = { reduceMotion: false };
+const PT_OPTS = { reduceMotion: false, camVx: 0, camVy: 0, holeX: 0, holeY: 0 };
 
 export class Scene {
   constructor(game) {
@@ -60,6 +60,10 @@ export class Scene {
     drawRivals(ctx, state, vw, vh, now, state.settings.reduceMotion);
     drawDiscoveries(ctx, state, vw, vh, now, state.settings.reduceMotion, dt);
     PT_OPTS.reduceMotion = state.settings.reduceMotion;
+    PT_OPTS.camVx = state.camVx || 0;
+    PT_OPTS.camVy = state.camVy || 0;
+    PT_OPTS.holeX = state.playerX - state.camX + vw / 2;
+    PT_OPTS.holeY = state.playerY - state.camY + vh / 2;
     drawParticles(ctx, state.particles, vw, vh, state.camX, state.camY, PT_OPTS);
     drawRipples(ctx, state.ripples, vw, vh, state.camX, state.camY, z);
     drawLivingWorldFG(ctx, state, vw, vh);

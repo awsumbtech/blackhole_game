@@ -101,8 +101,9 @@ export class CometSparkle {
     if (tail && tail.pointAt && tail.pointAt(along, this.at)) {
       c = Math.cos(this.at.ang);
       sn = Math.sin(this.at.ang);
-      x = this.at.x - sn * side;
-      y = this.at.y + c * side;
+      // The tail path is on screen (camera-relative); a mote starts on it, offset from the head.
+      x = e.x + (this.at.x - tail.sx) - sn * side;
+      y = e.y + (this.at.y - tail.sy) + c * side;
     }
     s.on = true;
     s.e = e;

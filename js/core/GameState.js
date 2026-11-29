@@ -26,7 +26,7 @@ export function createState() {
     // v5 "Vast": the scale ladder. floorMass = where this galaxy started
     // (the most you reached in the last one). anchor = the size the camera is framed on.
     floorMass: 20, tier: 0, bestTier: 0, galaxyProgress: 0,
-    anchorR: 8, anchorSmooth: 8, reveal: null, tierBanner: null, trail: [], trailT: 0,
+    anchorR: 8, anchorSmooth: 8, camVx: 0, camVy: 0, reveal: null, tierBanner: null, trail: [], trailT: 0,
 
     particles: [], ripples: [], floaters: [], gulp: 0,
 

@@ -2,15 +2,18 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
-## v9.16.3 — Hot meteor entry streak direction (Nov 28 2026)
+## v9.16.3 — Trails sit behind what they trail, as you see it (Nov 29 2026)
 
-A hot meteor's entry streak and heated leading rim now trail its actual world path instead of stored `(vx, vy)`, fixing sideways streaks in Comet Current rivers and removing the `hang = 0` fallback when no streak canvas is returned. The visual look is unchanged.
+Every trail now sits directly behind its object as the object moves ON SCREEN (its world motion minus the camera's, so the river and camera drift count), follows the path the object actually flew, and bends when that path bends. Trail art and colours are unchanged.
 
-- Added `MeteorStreak` (`js/core/MeteorStreak.js`), keyed per entity via `WeakMap` and sampled before culling so off-screen shower meteors enter the frame already aimed.
-- Follows `CometTail`'s world-step hold (`HOLD = 0.06`), frame-rate-independent turn ease (`FOLLOW = 0.7`), speed smoothing, and teleport jump-guard (`step > viewDiag`) rules; ignores camera pan, player steering, and zoom.
-- Fixes the `hang = 0` leading-heat fallback bug: `drawHeat` always reads the sampled heading (`this.ang + Math.PI`) instead of a local variable initialized to `0`, and un-aimed meteors draw neither streak nor heat until a real world step is observed.
-- Reuses the existing `tailFor` and `heatFor` caches unchanged (zero new code-drawn visuals). Living ship heading (`js/entities.js:123`) is unchanged and tracked separately.
-- Owner: `MeteorStreak` in `js/core/MeteorStreak.js`. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.16.3`.
+- New `ScreenPath` (`js/core/ScreenPath.js`) remembers where a thing has been on screen (camera-relative position history with ages, smoothed speed, hold/ease/jump-guard heading). `CometTail` and `MeteorStreak` extend it, so there is one shared aim rule.
+- Hot meteor: the ionised train is slices of the existing entry-streak art laid along the recorded path, brightest and widest at the head, narrowing and fading with distance and age (gone in about 2 s), length scaled by speed. The leading-heat rim faces on-screen travel.
+- Food comet and the Golden Comet: two tails, as in real comets. The dust tail (existing art) curves back along the on-screen path. A new thin ion tail (the existing blue plume, one straight blit) points directly away from the star, the black hole, whichever way the comet moves. Both lengthen nearer the star.
+- Particles (bursts, sparks): drawn from screen velocity (world minus camera step), bent by the pull toward the hole as one exact quadratic, instead of a fixed curl.
+- Wisp trail: recorded camera-relative, so it follows the screen path when the camera moves.
+- Comet dust ribbon: on a tight bend it adds slices and a little overlap so the slices stay seamless.
+- Not changed: inflow streaks (already hole-relative, spiralling) and the radar breadcrumb (a map track, not a motion trail).
+- Owner: `ScreenPath` in `js/core/ScreenPath.js`. `tools/screen-space-trails.cjs` blocks CI; before/after clips are in `docs/proof/screen-space-trails/`. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.16.3`.
 
 ## v9.16.2 — Fix world landmark hint crash (Nov 28 2026)
 

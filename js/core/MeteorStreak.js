@@ -1,20 +1,17 @@
 // ─── MeteorStreak ───
-// One job: aim a hot meteor's entry streak and heated leading edge from the
-// step that meteor actually took in the world, using CometTail's hold, ease,
-// and jump-guard rules. Camera pan, player steering, and zoom are not part
-// of the step. Stamps the existing entry-streak and leading-heat caches;
-// draws no new procedural art.
+// One job: a hot meteor's glowing ionised train, drawn along the path that
+// meteor actually took ON SCREEN (ScreenPath, camera-relative), like a real
+// meteor's train: attached to the head, brightest there, narrowing and
+// fading with distance and age, gone within about two seconds, and it bends
+// when the meteor's screen path bends. Its length follows the meteor's speed
+// (it can only be as long as the path flown in that time). Stamps slices of
+// the existing entry-streak and leading-heat caches; draws no new art.
 
 import { tailFor, heatFor } from "../art.js";
+import { ScreenPath } from "./ScreenPath.js";
 
-export class MeteorStreak {
+export class MeteorStreak extends ScreenPath {
   static owned = new WeakMap();
-  static TAU = Math.PI * 2;
-  // Per frame-time (dt 1 = one 60Hz frame), matching CometTail.
-  static HOLD = 0.06;
-  static FOLLOW = 0.7;
-  static SPEED_UP = 0.62;
-  static SPEED_DOWN = 0.09;
   static HEAT_SCALE = 0.9;
   static STILL_HEAT = 0.6;
   static HEAT_MIN = 0.05;
@@ -25,12 +22,11 @@ export class MeteorStreak {
   static STREAK_OFFSET = 0.2;
   static STREAK_ALPHA = 0.85;
   static HEAT_ALPHA = 0.9;
-
-  static wrap(a) {
-    a = (a + Math.PI) % MeteorStreak.TAU;
-    if (a < 0) a += MeteorStreak.TAU;
-    return a - Math.PI;
-  }
+  // A train fades out within LIFE frames (60 = 1 s) of the meteor passing.
+  static LIFE = 120;
+  static SLICES = 24;
+  static TAPER = 0.35;
+  static PAD_PX = 0.5;
 
   static for(e) {
     let s = MeteorStreak.owned.get(e);
@@ -42,71 +38,21 @@ export class MeteorStreak {
   }
 
   constructor(ang = 0) {
-    this.ang = ang;
-    this.have = false;
-    this.aimed = false;
-    this.sx = 0;
-    this.sy = 0;
-    this.speed = 0;
+    super(ang);
     this.heat = 0;
+    this.at = { x: 0, y: 0, ang: 0, age: 0 };
   }
 
-  /** Forget the last world position. A teleport must not aim the streak. */
   reset() {
-    this.have = false;
-    this.aimed = false;
-    this.speed = 0;
+    super.reset();
     this.heat = 0;
   }
 
   /**
-   * x, y: meteor centre in world coordinates. Camera pan, steering, and zoom
-   * do not move this point. A step longer than `limit` (view diagonal in world
-   * units) is a respawn or jump: drop speed and keep the prior heading.
+   * The train, drawn behind the meteor body. Slices of the painted streak
+   * are laid along the recorded on-screen path, each narrower and fainter
+   * than the one before. Returns false until there is a path to follow.
    */
-  sample(x, y, dt = 1, limit = Infinity) {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const frames = dt > 0 ? dt : 0;
-
-    if (!this.have) {
-      this.sx = x;
-      this.sy = y;
-      this.have = true;
-      this.speed = 0;
-      return;
-    }
-
-    const dx = x - this.sx;
-    const dy = y - this.sy;
-    const step = Math.hypot(dx, dy);
-    if (step > limit) {
-      this.speed = 0;
-      this.sx = x;
-      this.sy = y;
-      return;
-    }
-
-    const inst = frames > 0 ? step / frames : 0;
-    if (frames > 0) {
-      const rate = inst >= this.speed ? MeteorStreak.SPEED_UP : MeteorStreak.SPEED_DOWN;
-      const take = 1 - Math.pow(1 - rate, frames);
-      this.speed += (inst - this.speed) * take;
-    }
-    if (step >= MeteorStreak.HOLD * frames && frames > 0) {
-      const target = Math.atan2(-dy, -dx);
-      if (!this.aimed) {
-        this.ang = target;
-        this.aimed = true;
-      } else {
-        const take = 1 - Math.pow(1 - MeteorStreak.FOLLOW, frames);
-        this.ang += MeteorStreak.wrap(target - this.ang) * take;
-      }
-    }
-    this.sx = x;
-    this.sy = y;
-  }
-
-  /** Trailing glowing entry streak, drawn behind the meteor body. */
   drawStreak(ctx, sx, sy, r, rpx, alpha, color, baseSpeed, still = false, tailFn = tailFor) {
     if (!this.aimed || !(alpha > 0) || !(r > 0)) {
       this.heat = 0;
@@ -118,15 +64,57 @@ export class MeteorStreak {
     if (!(this.heat > MeteorStreak.HEAT_MIN)) return false;
     const t = tailFn ? tailFn(color, rpx, false, true) : null;
     if (!t || !t.c) return false;
-    const len = r * (MeteorStreak.STREAK_BASE + Math.min(MeteorStreak.STREAK_CAP, speed * MeteorStreak.STREAK_GAIN));
+    const wish = r * (MeteorStreak.STREAK_BASE + Math.min(MeteorStreak.STREAK_CAP, speed * MeteorStreak.STREAK_GAIN));
+    this.span = wish;   // keep a path that long (the ring thins its points to cover it)
+    const rec = this.length();
+    const start = r * MeteorStreak.STREAK_OFFSET;
+    const reach = Math.min(wish, rec);
+    const span = reach - start;
+    if (!(span > 0.5)) return false;
+    const N = MeteorStreak.SLICES;
     const hgt = r * MeteorStreak.STREAK_HEIGHT;
-    ctx.save();
-    ctx.globalAlpha = alpha * MeteorStreak.STREAK_ALPHA * this.heat;
-    ctx.translate(sx, sy);
-    ctx.rotate(this.ang);
-    ctx.drawImage(t.c, r * MeteorStreak.STREAK_OFFSET, -hgt / 2, len, hgt);
-    ctx.restore();
-    return true;
+    const cw = t.c.width, ch = t.c.height;
+    let pad = 0;
+    if (MeteorStreak.PAD_PX > 0 && ctx.getTransform) {
+      const m = ctx.getTransform();
+      const k = Math.hypot(m.a, m.b);
+      if (k > 1e-6) pad = MeteorStreak.PAD_PX / k;
+    }
+    const base = alpha * MeteorStreak.STREAK_ALPHA * this.heat;
+    let any = false;
+    let px = sx, py = sy;
+    this._place(start, this.at);
+    px = sx + (this.at.x - this.sx);
+    py = sy + (this.at.y - this.sy);
+    let pAge = this.at.age;
+    for (let i = 0; i < N; i++) {
+      const d1 = start + span * (i + 1) / N;
+      this._place(d1, this.at);
+      const qx = sx + (this.at.x - this.sx);
+      const qy = sy + (this.at.y - this.sy);
+      const qAge = this.at.age;
+      const dx = qx - px, dy = qy - py;
+      const seg = Math.hypot(dx, dy);
+      const tMid = (i + 0.5) / N;
+      const age = (pAge + qAge) / 2;
+      const life = 1 - age / MeteorStreak.LIFE;
+      if (seg > 1e-4 && life > 0) {
+        const a = base * life;
+        if (a > 0.01) {
+          const sx0 = cw * i / N, sw = cw / N;
+          const h = hgt * (1 - MeteorStreak.TAPER * tMid);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate((px + qx) / 2, (py + qy) / 2);
+          ctx.rotate(Math.atan2(dy, dx));
+          ctx.drawImage(t.c, sx0, 0, sw, ch, -seg / 2, -h / 2, seg + pad, h);
+          ctx.restore();
+          any = true;
+        }
+      }
+      px = qx; py = qy; pAge = qAge;
+    }
+    return any;
   }
 
   /** Heated leading rim, drawn over the meteor body facing forward travel. */
