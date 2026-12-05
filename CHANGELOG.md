@@ -2,7 +2,16 @@
 
 All notable changes to Black Hole: Galaxy Eater. Saves carry forward through every version.
 
-## v9.16.3 — Trails sit behind what they trail, as you see it (Nov 29 2026)
+## v9.17.0 — Gentle camera look-ahead (Dec 5 2026)
+
+The view sits a little ahead of the way the hole is drifting, so a phone has a bit more space in front of the finger. The zoom, the tier pull-back, and the growth-step ease are the same.
+
+- The lead is the hole's velocity over 0.3s, capped at 0.16 of the shorter screen side (about 62px on a 390-wide phone). It eases with `1 - exp(-0.04 * dt)` (dt is a 60Hz frame), about a 0.4s settle, so a turn does not twitch. Speeds under 0.05 world units per frame count as stopped, and the lean then eases back out.
+- The existing follow ease still trails a steady drift by about 11.5 frames. Held thrust settles under the speed cap because of friction, so a framed cruise on a phone ends about 12px ahead of the hole. The cap, in screen pixels, is the same size at every zoom.
+- A tier reveal eases the lead out. It does not reset the zoom or the pull-back.
+- Reduce Motion in Settings, and a device that asks for reduced motion (`prefers-reduced-motion`), turn the lead off. The offset stays zero.
+- Follow-finger and the mouse aim from the hole, not the middle of the screen, so the point under the pointer is still where you steer. The joystick is still a drag.
+- Owner: `CameraLookAhead` in `js/core/CameraLookAhead.js`. Tuning is `js/data/camera.js`. `tools/v9170-look-ahead.cjs` blocks CI. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.17.0`.
 
 Every trail now sits directly behind its object as the object moves ON SCREEN (its world motion minus the camera's, so the river and camera drift count), follows the path the object actually flew, and bends when that path bends. Trail art and colours are unchanged.
 

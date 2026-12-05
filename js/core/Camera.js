@@ -1,13 +1,19 @@
 // ─── Camera ───
-// Zoom, anchor (tier framing) and on-screen speed scale. Stable surface so the
-// framing system can be swapped or tuned without touching the main loop.
+// Zoom, anchor (tier framing), on-screen speed scale and the follow toward
+// the hole. Look-ahead is a separate offset added to that follow target.
 // Fields live on the shared game state; this class owns the behaviour.
+
+import { CameraLookAhead } from "./CameraLookAhead.js";
 
 export class Camera {
   static HOLE_PX = 13;
   static REVEAL_FRAMES = 160;   // ~2.7s camera pull-back on tier-up
+  static FOLLOW = 0.08;         // per-frame ease of the view toward the hole
 
-  constructor(state) { this.state = state; }
+  constructor(state) {
+    this.state = state;
+    this.look = new CameraLookAhead(state);
+  }
 
   /** Target world→screen zoom so the hole reads at HOLE_PX on screen. */
   zoomTarget(screenW, screenH) {
@@ -34,6 +40,7 @@ export class Camera {
 
   /** Sync zoom, view size and speedScale. Call with snap=true after a hard cut. */
   updateScale(screenW, screenH, snap = false) {
+    if (snap) this.look.reset();
     const s = this.state;
     const base = this.zoomTarget(screenW, screenH) * s.camMul;
     const eb = s.easeBack;
@@ -55,6 +62,18 @@ export class Camera {
     s.viewH = screenH / s.zoom;
     const A = s.anchorSmooth;
     s.speedScale = (A / Camera.HOLE_PX) * Math.pow(Math.max(1, s.radius / A), 0.45);
+  }
+
+  /**
+   * Ease the view toward the hole plus the look-ahead lead.
+   * Does not change zoom, a tier reveal, or a growth-step ease.
+   */
+  follow(dt) {
+    const s = this.state;
+    this.look.update(dt);
+    const a = 1 - Math.pow(1 - Camera.FOLLOW, dt);
+    s.camX += (s.playerX + this.look.ox - s.camX) * a;
+    s.camY += (s.playerY + this.look.oy - s.camY) * a;
   }
 
   /** Begin a tier reveal: pull the camera back so the hole is small again. */
