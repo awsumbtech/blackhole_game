@@ -40,6 +40,7 @@ jobs:
           node tools/v915-comet-trails.cjs 8765
           node tools/v9160-growth-step.cjs 8765
           node tools/v9161-loop-friction.cjs 8765
+          node tools/v9170-look-ahead.cjs 8765
           # v97-qa skips cleanly when its audit scripts are absent.
           node tools/v97-qa.cjs 8765 8765
           node tools/fix-hint-arrow-tdz.cjs 8765
