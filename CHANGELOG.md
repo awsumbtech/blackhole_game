@@ -13,6 +13,8 @@ The view sits a little ahead of the way the hole is drifting, so a phone has a b
 - Follow-finger and the mouse aim from the hole, not the middle of the screen, so the point under the pointer is still where you steer. The joystick is still a drag.
 - Owner: `CameraLookAhead` in `js/core/CameraLookAhead.js`. Tuning is `js/data/camera.js`. `tools/v9170-look-ahead.cjs` blocks CI. Saves are unchanged (SAVE_VERSION 9). Cache name is `blackhole-v9.17.0`.
 
+## v9.16.3 — Trails sit behind what they trail, as you see it (Nov 29 2026)
+
 Every trail now sits directly behind its object as the object moves ON SCREEN (its world motion minus the camera's, so the river and camera drift count), follows the path the object actually flew, and bends when that path bends. Trail art and colours are unchanged.
 
 - New `ScreenPath` (`js/core/ScreenPath.js`) remembers where a thing has been on screen (camera-relative position history with ages, smoothed speed, hold/ease/jump-guard heading). `CometTail` and `MeteorStreak` extend it, so there is one shared aim rule.

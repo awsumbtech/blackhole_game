@@ -32,7 +32,7 @@ export function createInput(canvas, opts = {}) {
   });
   window.addEventListener("keyup", e => onKey(e.key, false));
 
-  // ─── Mouse (unchanged from v1: direction from screen center) ───
+  // ─── Mouse: aim is from the hole, not the screen center ───
   canvas.addEventListener("mousemove", e => {
     const rect = canvas.getBoundingClientRect();
     mouseX = (e.clientX - rect.left) / rect.width;
