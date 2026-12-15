@@ -284,9 +284,14 @@ export class ScreenFlow {
     }
     // Follow mode draws no joystick, so getStick() is null. A real touch
     // still steers through getMovement, and that first steer dismisses the hint.
+    // Same hole position Player passes, so dismissal matches the real aim.
     const follow = input.getTouchMode() === "follow";
     if (follow || !matchMedia("(pointer: coarse)").matches) {
-      if (input.getMovement().magnitude > 0.12) this.noteSteer();
+      const state = this.state, d = this.game.display;
+      const z = state.zoom || 1;
+      const hx = (state.playerX - state.camX) * z + d.w * 0.5;
+      const hy = (state.playerY - state.camY) * z + d.h * 0.5;
+      if (input.getMovement(hx, hy, d.w, d.h).magnitude > 0.12) this.noteSteer();
     }
   }
 

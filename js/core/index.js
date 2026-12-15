@@ -1,5 +1,6 @@
 // Systems with stable public surfaces. Swap or upgrade one at a time.
 export { Camera } from "./Camera.js";
+export { CameraLookAhead } from "./CameraLookAhead.js";
 export { Fx } from "./Fx.js";
 export { GalaxyFlow, FLOW_OUT, FLOW_IN } from "./GalaxyFlow.js";
 export { Growth } from "./Growth.js";

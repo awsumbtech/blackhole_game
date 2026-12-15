@@ -23,7 +23,7 @@ import {
 } from "./core/index.js";
 
 const $ = id => document.getElementById(id);
-const VERSION = "9.16.3";
+const VERSION = "9.17.0";
 
 const display = new Display($("game"), $("game-container"));
 const state = createState();
@@ -136,7 +136,7 @@ if (DEV) window.__bh = { meaty: MEATY,
   state, input, fireEvent: id => fireEvent(state, id), events: activeEventInfo,
   perf: () => game.perf.report(), layers: () => layersInfo(state), worlds: worldsInfo, resetPerf: () => game.perf.reset(), art: artStats, wisp: wispInfo, openLogbook: () => state.openLogbook(), finds: () => discoveriesInfo(state),
   density: densityInfo, music: audio.musicInfo, phrase: audio.phraseInfo, feature: () => worldsFeature(state),
-  camera, growth: game.growth, growthStep: game.growthStep, collapse: game.collapse, screens: game.screens, galaxyFlow: game.galaxyFlow, fx, dev, inflow, impact, backdrop, golden, debris, display,
+  camera, player: game.player, growth: game.growth, growthStep: game.growthStep, collapse: game.collapse, screens: game.screens, galaxyFlow: game.galaxyFlow, fx, dev, inflow, impact, backdrop, golden, debris, display,
   scene: game.scene, hud: game.hud, slicePaintReady: () => slicePaintReady(state),
   feeding: game.feeding, shadowRadius,
   worldTier: () => onWorldTier(state),

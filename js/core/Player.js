@@ -18,7 +18,12 @@ export class Player {
 
   update(dt) {
     const state = this.state, d = this.game.display;
-    const { mx, my, magnitude } = this.game.input.getMovement(d.w, d.h);
+    // Where the hole is on screen right now. Follow and mouse aim from here,
+    // so a camera lead does not steer toward the middle of the screen.
+    const z = state.zoom || 1;
+    const hx = (state.playerX - state.camX) * z + d.w * 0.5;
+    const hy = (state.playerY - state.camY) * z + d.h * 0.5;
+    const { mx, my, magnitude } = this.game.input.getMovement(hx, hy, d.w, d.h);
     const ss = state.speedScale;
     const thrust = state.mods.thrust;
 
@@ -57,10 +62,6 @@ export class Player {
       state.playerX = nx * pushDist;
       state.playerY = ny * pushDist;
     }
-
-    const camSmooth = 1 - Math.pow(1 - 0.08, dt);
-    state.camX += (state.playerX - state.camX) * camSmooth;
-    state.camY += (state.playerY - state.camY) * camSmooth;
   }
 
   /** v5 radar trail: a point every ~1/3s when you've moved. */

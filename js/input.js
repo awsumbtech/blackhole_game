@@ -32,7 +32,7 @@ export function createInput(canvas, opts = {}) {
   });
   window.addEventListener("keyup", e => onKey(e.key, false));
 
-  // ─── Mouse (unchanged from v1: direction from screen center) ───
+  // ─── Mouse: aim is from the hole, not the screen center ───
   canvas.addEventListener("mousemove", e => {
     const rect = canvas.getBoundingClientRect();
     mouseX = (e.clientX - rect.left) / rect.width;
@@ -96,16 +96,33 @@ export function createInput(canvas, opts = {}) {
   window.addEventListener("blur", () => reset());
   document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
 
-  function stickVector() {
+  function stickVector(holeX, holeY, w, h) {
     if (!stick.active) return null;
     if (touchMode === "follow") {
-      const rect = canvas.getBoundingClientRect();
-      const dx = (stick.kx / rect.width - 0.5) * 2;
-      const dy = (stick.ky / rect.height - 0.5) * 2;
-      const d = Math.hypot(dx, dy);
-      if (d <= 0.06) return { x: 0, y: 0 };
-      const s = Math.min(1, d);
-      return { x: (dx / d) * s, y: (dy / d) * s };
+      let width = w, height = h;
+      if (!(width > 0) || !(height > 0)) {
+        const rect = canvas.getBoundingClientRect();
+        width = rect.width || 1;
+        height = rect.height || 1;
+      }
+      // No hole: the old aim from the screen center, one axis at a time.
+      if (holeX == null || holeY == null) {
+        const dx = (stick.kx / width - 0.5) * 2;
+        const dy = (stick.ky / height - 0.5) * 2;
+        const d = Math.hypot(dx, dy);
+        if (d <= 0.06) return { x: 0, y: 0 };
+        const s = Math.min(1, d);
+        return { x: (dx / d) * s, y: (dy / d) * s };
+      }
+      // From the hole, in pixels. Zoom is the same in x and y, so this is the
+      // direction to the world point under the finger.
+      const dx = stick.kx - holeX;
+      const dy = stick.ky - holeY;
+      const dist = Math.hypot(dx, dy);
+      const full = Math.min(width, height) * 0.5;
+      if (dist <= full * 0.06) return { x: 0, y: 0 };
+      const s = Math.min(1, dist / full);
+      return { x: (dx / dist) * s, y: (dy / dist) * s };
     }
     const dx = stick.kx - stick.bx;
     const dy = stick.ky - stick.by;
@@ -116,8 +133,13 @@ export function createInput(canvas, opts = {}) {
     return { x: (dx / d) * s, y: (dy / d) * s };
   }
 
-  /** Movement direction { mx, my, magnitude }, magnitude 0..1. */
-  function getMovement() {
+  /**
+   * Movement direction { mx, my, magnitude }, magnitude 0..1.
+   * holeX/holeY are the hole in canvas CSS pixels. Mouse and follow-finger
+   * aim from there, so the point under the pointer is the world point steered
+   * toward. The joystick is a drag and ignores the hole.
+   */
+  function getMovement(holeX, holeY, w, h) {
     let mx = 0;
     let my = 0;
     if (keys.left) mx -= 1;
@@ -126,17 +148,29 @@ export function createInput(canvas, opts = {}) {
     if (keys.down) my += 1;
 
     if (mouseActive) {
-      const dx = (mouseX - 0.5) * 2;
-      const dy = (mouseY - 0.5) * 2;
-      const d = Math.hypot(dx, dy);
-      if (d > 0.06) {
-        const strength = Math.min(1, d);
-        mx += (dx / d) * strength;
-        my += (dy / d) * strength;
+      if (holeX != null && holeY != null && w > 0 && h > 0) {
+        const dx = mouseX * w - holeX;
+        const dy = mouseY * h - holeY;
+        const dist = Math.hypot(dx, dy);
+        const full = Math.min(w, h) * 0.5;
+        if (dist > full * 0.06) {
+          const s = Math.min(1, dist / full);
+          mx += (dx / dist) * s;
+          my += (dy / dist) * s;
+        }
+      } else {
+        const dx = (mouseX - 0.5) * 2;
+        const dy = (mouseY - 0.5) * 2;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.06) {
+          const strength = Math.min(1, d);
+          mx += (dx / d) * strength;
+          my += (dy / d) * strength;
+        }
       }
     }
 
-    const sv = enabled ? stickVector() : null;
+    const sv = enabled ? stickVector(holeX, holeY, w, h) : null;
     if (sv) {
       mx += sv.x;
       my += sv.y;

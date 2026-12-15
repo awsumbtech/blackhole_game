@@ -58,6 +58,7 @@ export class GameLoop {
       game.player.update(dt);
       game.camera.updateAnchor(dt);
       game.updateCameraScale();
+      game.camera.follow(dt);
       state.camVx = dt > 0 ? (state.camX - prevCamX) / dt : 0;   // camera step per frame, so streaks can aim from on-screen motion
       state.camVy = dt > 0 ? (state.camY - prevCamY) / dt : 0;
       state.bgX += (state.camX - prevCamX) * state.zoom;

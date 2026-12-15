@@ -30,8 +30,8 @@ dust, and you become something vast. Every change must strengthen that growth fe
 - **Keep the prestige/Ascension structure:** collapse → Dark Matter → constellation perks, with optional galaxy goals and calm rivals (v9: one loop, one currency, one upgrade screen).
 
 Read this first if you're the bot picking up this game. It records what the game is for, the
-rules it follows, how it works, and how to ship changes. Current version: **v9.16.3** (trails sit behind their objects as seen on screen: shared `ScreenPath`, meteor train, two-tail comets, particles and wisp, on top of the v9.16.2 world landmark hint fix, the v9.16.1 loop friction, the v9.16.0 quiet growth step, the v9.15.0 comet trails, the v9.14.0 Void Rift aurora, the v9.13.0 Star Meadow, the v9.12.0 reef and flagship, the v9.11.0 Neutron Forge, and the v9.10.0 Galaxy 2 pictures)
-(`VERSION` in `js/game.js`, `CACHE_NAME = "blackhole-v9.16.3"` in `sw.js`, `SAVE_VERSION = 9` in `js/save.js`).
+rules it follows, how it works, and how to ship changes. Current version: **v9.17.0** (gentle camera look-ahead, on top of the v9.16.3 screen-space trails, the v9.16.2 world landmark hint fix, the v9.16.1 loop friction, the v9.16.0 quiet growth step, the v9.15.0 comet trails, the v9.14.0 Void Rift aurora, the v9.13.0 Star Meadow, the v9.12.0 reef and flagship, the v9.11.0 Neutron Forge, and the v9.10.0 Galaxy 2 pictures)
+(`VERSION` in `js/game.js`, `CACHE_NAME = "blackhole-v9.17.0"` in `sw.js`, `SAVE_VERSION = 9` in `js/save.js`).
 Live: https://awsumbtech.github.io/blackhole_game/ (GitHub Pages, built from `main` / root).
 
 ## 1. Purpose
@@ -142,6 +142,7 @@ Live: https://awsumbtech.github.io/blackhole_game/ (GitHub Pages, built from `ma
 - **Scale-tier ladder** (`js/tiers.js`, `TIER_STEP = 2.6`): Space Dust → Grit & Pebbles → Asteroids → Comets & Ice → Moons → Planets → Giant Worlds → Stars → Star Systems → Nebulae → Star Clusters → Galaxies → Galaxy Groups → Cosmic Web (and on). Each step is 2.6× the hole radius.
 - **Continuous journey.** Each galaxy starts again as fine dust around you, but your size is carried over: the **previous peak is the floor**. A regular galaxy gives about one tier, a breather about half a tier.
 - **Tier reveal.** The camera slowly pulls back (~2.5s) while you keep moving. A soft chime plays and a quiet line names the new scale. The music adds one layer per tier, up to six.
+- **Look-ahead (v9.17.0, `CameraLookAhead`).** While the hole is moving, the camera eases toward a point a little ahead of it: about 0.3s of that drift, capped to a small fraction of the screen so the lean stays the same size at every zoom. Reduce Motion, and a device that asks for reduced motion, leave the lean off. A tier reveal eases it back out. Zoom and the pull-back are unchanged. Touch and the mouse still aim at the world point under the pointer.
 - **Growth step (v9.16.0, `GrowthStep` in `js/core/GrowthStep.js`).** At one third and two thirds of the way from a tier's start radius to the next tier line, play one quiet camera ease-back of about 1.2s and one soft chime. The ease is a raised cosine: it leaves and comes back, with no snap and no shake. The tier-up reveal above is unchanged. No caption, no hint, no new food, and no change to spawns, pacing, or progression. Each third fires once per tier (a dip back across the line does not play it again), in every galaxy and every tier. A collapse rebirth or a full start-over clears those marks. A galaxy hop in the same run does not. It does not fire during the intro, birth, collapse, Zen, or while a tier-up reveal is running; if a third would land on that reveal, skip it. Reduce Motion plays the chime and does not move the camera. The chime is one sine, quieter than an eat note, with a slow attack and a long release, on the effects bus so mute and volume still apply.
 - **No edges.** Objects spawn in a band just outside the view and recycle at about 2 view radii, keeping a steady density (~25–40 visible, ~60 nearby).
 - Radar is centred on you, with a trail and rim markers for out-of-range landmarks.
@@ -370,7 +371,8 @@ js/core/
   Menus.js              constellation, star map, logbook, save backup code; state.version
   Lifecycle.js          save restore at boot, autosave, hidden/pagehide, calm update reload, audio unlock
   breath.js             breathPhase(now) (4 s in, 6 s out)
-  Camera.js             framing, zoom, tier reveal pull-back
+  Camera.js             framing, zoom, tier reveal pull-back; follow target includes look-ahead
+  CameraLookAhead.js    v9.17.0 lead added to that follow target (off when motion is reduced)
   Growth.js             tier-ups, depth-layer merge spectacle, banner
   GalaxyFlow.js         in-play galaxy transition + collapse nudge
   Fx.js                 particles, ripples, floaters
@@ -458,6 +460,7 @@ Measured for v7.2 at Galaxy 5 (Void Rift, depth 5), 412×915 at DPR 2, headless 
 
 ## 8. Version history (short; full detail in CHANGELOG.md)
 
+- **v9.17.0 Gentle camera look-ahead (Dec 5 2026):** While the hole moves, `CameraLookAhead` eases the view toward a point about 0.3s ahead, capped so the lean stays a small fraction of the screen at every zoom. Reduce Motion and prefers-reduced-motion turn it off. A tier reveal eases it out. Zoom is unchanged. Touch and mouse aim from the hole. `tools/v9170-look-ahead.cjs` blocks CI. Cache `blackhole-v9.17.0`.
 - **v9.16.3 Screen-space trails (Nov 29 2026):** Trails used to aim from world motion or stored velocity, so with the camera moving or in a Comet Current river they pointed the wrong way, and each was a fixed straight streak. `ScreenPath` (`js/core/ScreenPath.js`) now records each object's camera-relative position history, and `MeteorStreak`, `CometTail`, the Golden Comet, particles and the wisp trail draw along it. A meteor has a bright painted head and a luminous painted train (`comet-meteor-head.png`, `comet-meteor-train.png`, tuned in the `meteor` block of `assets/comets/index.json`) that fades in about 2.5 s; a comet has a straight ion tail pointing away from the black hole plus a dust tail curving back along its path, both longer nearer the hole. The art is the existing art. `tools/screen-space-trails.cjs` blocks CI; before/after clips are in `docs/proof/screen-space-trails/`. Cache `blackhole-v9.16.3`.
 - **v9.16.2 World landmark hint crash (Nov 28 2026):** When nearby edible food ran thin, the gentle edge pointer toward an off-screen landmark crashed the frame: `drawWorldsOverlay` read a block-scoped `const px`/`py` before it was declared. The overlay (arrival name and edge hint) now lives in `WorldOverlay` (`js/core/WorldOverlay.js`), which takes the world-to-screen helpers as arguments. Looks, landmark placement and draw order are unchanged. `tools/fix-hint-arrow-tdz.cjs` blocks CI. Cache `blackhole-v9.16.2`.
 - **v9.16.1 Loop friction (Nov 25 2026):** Measured on a fresh save at 390×844 before the cut: touches were ignored for the whole birth (2.83–3.53 s) even while food was already being eaten; the steer hint arrived 2.4–2.6 s after play started, after the player had already touched; an outdated "Zen mode is on… Tap Zen below to switch it off" hint showed about 7 s into a fresh save's second launch (that toggle has been gone since v7), including over the title and the Zen picker; the toast replaced a hint instantly (a combo hint was visible 0.25 s, and 3 hints showed in the first 6 s); the intro Skip button was 59×38 px. After: steering is on from the start of birth (Start Over and a post-collapse rebirth use the same `endIntro` release). `BIRTH_FRAMES` stays 170, so the birth looks the same. The steer hint shows when birth starts, sits above the fading intro so it can be read immediately, and hides once the player has steered (joystick or follow). The galaxy line waits behind it for at least 2.5 s. The Zen-toggle hint is deleted. Hint queue rule: one toast at a time, each stays at least 2.5 s before the next replaces it, duplicates are dropped, the queue holds 3, and a direct tap (restart, almost there) shows immediately instead of waiting. Skip's padding is 12 px and its height is at least 44 px. A rebirth after collapse skips the title wordmark; the very first launch of a fresh save still shows it, and the three rebirth lines are unchanged. That skip removes the wordmark hold (`INTRO_MARK_MS` 3400) and the 300 ms gap after it. Measured at 390×844: the first launch reaches birth at 13.2 s and still shows the wordmark; a rebirth reaches birth at 9.5 s with no wordmark, 3.7 s saved. `tools/v9161-loop-friction.cjs` is the blocking check. The steer pill never takes the press: it stays pointer-events none, so a touch on the hint still steers. Cache `blackhole-v9.16.1`.
@@ -515,13 +518,13 @@ css/game.css        all styling         icons/  icon.svg, icon-192.png, icon-512
 js/game.js          boot only (~140 lines); systems in js/core/ (map in §7e)
 js/core/            GameLoop, Scene, ScreenFlow, ZenSession, CollapseFlow, PlayControls, Feeding, Player,
                     RunTracker, Galaxy, Hud, ScreenOverlay, PerfMonitor, Settings, Menus, Lifecycle,
-                    GameState, Display, breath + Camera, Growth, GrowthStep, GalaxyFlow, Fx, Inflow, Backdrop,
+                    GameState, Display, breath + Camera, CameraLookAhead, Growth, GrowthStep, GalaxyFlow, Fx, Inflow, Backdrop,
                     DebrisField, GoldenVeil, Flagship, ReefBed, MeadowField, BloomHalo, AuroraRift, PulsarBeam, NeutronStar, DevMode, HudControls,
                     Theme, ArtManifest, BodyCatalog, ShipCatalog, Body, FlagshipLight,
                     PictureCatalog, Comet, CometSparkle, SpaceRock, SpaceDust,
                     CurrentStream, EdgeCue, RadarInstrument
 js/art.js + js/art/ painterly sprites by kind (stars, deepsky), hole, rival, kit; comets, dust and rocks are js/core pictures; planets and moons are js/core/Body.js
-js/data/            plain data: worlds (mechanics, landmark layouts), objects (types), biomes
+js/data/            plain data: worlds (mechanics, landmark layouts), objects (types), biomes, camera look-ahead
 js/tiers.js         scale ladder         js/worlds.js       per-galaxy mechanics & landmarks
 js/entities.js      entity factory, biome picking   js/living-world.js gravity, spawning, gentle events (CFG)
 js/core/ShipCatalog.js  ship identity from the ship index; drawing is Ship
